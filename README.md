@@ -1,5 +1,12 @@
 # thesis-format-dxat
 
+> **中：** 滇西应用技术大学（DXAT）毕业论文格式化 AI Agent 技能，支持任意 Markdown 能力 AI 客户端，OOXML 级格式化。
+> **英：** AI Agent Skill: Format graduation theses per Dianxi Applied Technology University (DXAT) template standards. Works with any AI agent supporting Markdown-based skill definitions.
+
+---
+
+# thesis-format-dxat
+
 A universal AI agent skill for automatically formatting graduation theses per Dianxi Applied Technology University (DXAT) template standards.
 
 ## Overview
