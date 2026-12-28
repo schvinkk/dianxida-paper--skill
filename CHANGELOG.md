@@ -1,0 +1,56 @@
+# 变更日志
+
+本文件记录 PaperForge 论文工坊的重要变更。
+
+## [1.0.0] - 2026-12-28
+
+首个可商用形态大版本：由「滇西应用技术大学毕业论文排版 Skill」深度重做为 **PaperForge 论文工坊**，一个仓库提供 AI Skill / CLI / Web SPA / HTTP API / JavaScript SDK 五种形态，补齐论文查重、自建库互查、AIGC 预检、辅助改写、规则排版与计费后台全链路。
+
+### 新增
+
+- **核心引擎**
+  - `paperforge/text.py`：.docx/.pdf/.txt/.md 内存解析、字数统计、文件名脱敏、文本规范化与偏移映射。
+  - `paperforge/similarity.py`：可解释字符 n-gram 指纹引擎，支持自建库纵向查重与同批次横向互查、命中片段高亮。
+  - `paperforge/academic.py`：OpenAlex / Crossref / Semantic Scholar 公开学术源并发预检（仅题录/摘要，逐源状态与降级）。
+  - `paperforge/aigc.py`：本地可解释启发式 AIGC 疑似度 + 可选外部服务（失败显式回退）。
+  - `paperforge/rewrite.py`：文本/Word 辅助改写（三档模式，保护数字/引用/专有名词/公式，跳过标题题注目录参考文献表格图片）。
+  - `paperforge/profile.py`：内置 `dxat`/`generic` 规则、自定义规则归一化、从学校格式要求 Word 启发式解析规则并附证据。
+  - `paperforge/formatting/formatter.py`：通用论文排版引擎（封面、分节、页眉页脚、域代码目录、页码格式、三线表、题注），输出 8 项校验报告并做原文指纹完整性校验。
+  - `paperforge/report.py`：查重/批量互查摘要与 HTML / Markdown / PDF 报告（自包含样式、手动高亮、免责声明）。
+- **平台服务**
+  - FastAPI 应用（`paperforge/platform/app.py`）：认证（PBKDF2 + HMAC 令牌）、登录限流、CORS、静态 SPA 托管、全量公开/用户/管理接口。
+  - 数据模型（`database.py`）：users/libraries/library_members/library_documents/tasks/orders/payment_events/pricing_config/upstream_config/privacy_settings/school_profiles/complaints/audit_logs。
+  - 任务、订单、计费、退款（`services.py`）：按千字/按篇/组合折扣/班级套餐（50 次）、失败按项自动退款、全失败/过期退款、后台全额/部分退款、套餐次数退回、任务重试、TTL 缓存与过期清理、审计日志。
+  - 支付网关（`providers/payments.py`）：Mock、易支付 EPay、微信支付 v3 Native、支付宝当面付，统一下单/查单/退款/回调验签与幂等事件。
+  - PaperPass 公共库代理（`providers/paperpass.py`）：Mock 演示提供方 + 真实 HTTP 客户端（submit/query/report/balance、结果归一化、限价校验、拒绝知网）。
+  - 预算外补充：`GET /api/pricing` 公开价目、支付跳转路由 `/pay/wechat|alipay/{orderNo}`、`POST /api/rewrite/docx`（响应头 `X-PaperForge-Rewrite-Report`）、`order.meta` 持久化、CORS 暴露改写报告头。
+- **Web 工作台（零构建原生 SPA）**
+  - 学生端：上传检测（类型选择/实时预估/隐私提示）、支付页（Mock/微信/支付宝/易支付）、双/四维报告与 4 格式下载、我的记录/订单/删除、自建库列表与详情（文档/批量纵横互查/成员/套餐/设置）、辅助改写（文本/Word）、学校规则排版（规则解析/预检/生成）、隐私说明与投诉、登录注册。
+  - 管理后台 8 标签页：运营总览、价格与限价提醒、订单与退款、检测任务重试、排版规则 CRUD、上游配置与连通性测试、隐私开关与清理、投诉/用户/自建库（含“管理文档”入口）/审计。
+  - 自研 UI 组件：toast、modal/confirmDialog（异步动作、防重复、Esc/遮罩关闭）、空/加载/错误态、表单 Enter 提交兼容。
+- **CLI（`paperforge`）**：`serve` `doctor` `check` `library check` `rewrite` `format` `profile list|show|validate|parse-requirements` `report`，支持离线导出 HTML/MD/PDF/JSON。
+- **JavaScript SDK**：零依赖 UMD（浏览器 `PaperForge` / Node `require`），覆盖认证、检测、支付、报告下载、改写、排版、自建库、投诉与后台接口；含 Node 测试。
+- **AI Agent Skill**：重写根 `SKILL.md` 并打包 `paperforge-skill.zip`；原 DXAT 排版指南与 OOXML 资料移入 `references/` 保留。
+- **打包与部署**：`pyproject.toml`（console script `paperforge`、内置规则与 Web 资源打包）、`Dockerfile`（非 root、健康检查）、`docker-compose.yml`、`.env.example`、GitHub Actions CI（Python 3.10–3.12 pytest、Node SDK 测试、wheel/sdist 构建校验）。
+- **文档**：README、ARCHITECTURE、API、DEPLOYMENT、ACCEPTANCE、PRIVACY_AND_COMPLIANCE、LICENSES、SECURITY、SDK README、CHANGELOG。
+- **测试**：平台/K 线测试 44 项 + CLI 测试 8 项 + 验收 5/6 专项（默认不入库/管理员导入后参与互查）1 项（共 53 项 pytest）+ SDK 4 项 Node 测试；另完成本地 jsdom + 真实 ASGI 的 9 场景 Web 端到端验证。
+
+### 变更 / 重构
+
+- 项目定位从单一学校排版 Skill 升级为多形态论文工坊；`paperforge format` 成为推荐排版入口，旧脚本 `scripts/merge_thesis.py` 保留兼容参考。
+- 报告统一包含标准免责声明（自查参考、PaperPass 口径、公开源局限、自建库范围、AIGC 估算），不接入知网。
+- 所有接口鉴权（公开接口除外）；文件上传做类型/大小限制与内存解析；未支付时报告仅返回摘要及支付引导。
+
+### 修复
+
+- 修复弹窗内表单按 Enter 原生提交导致页面刷新的问题（自建库创建/详情与管理后台规则等）。
+- 修复 `/privacy` 路径在无 hash 时的路由解析，保证公开隐私页直达。
+- 修复管理后台缺失模板样式与若干 UI 组件回调/清理问题。
+- 修复改写 Word 订单在原文/模式不匹配或改写失败时误消费/误扣问题（校验通过后才消费；失败不消费）。
+
+### 已知限制
+
+- 真实 PaperPass / 微信 / 支付宝 / 易支付 / 外部 AIGC / LLM 凭据未随仓库提供，仅以 Mock/离线协议测试验证；上线前需自行配置并小额联调。
+- 微信 Native 未集成二维码图片渲染库，订单页提供支付文案/链接复制降级。
+- 单进程任务队列与内存 TTL 缓存，默认单 worker；多实例横向扩展需共享缓存与外部队列。
+- 未内置 Alembic 迁移；首次启动自动建表，跨版本升级前请备份。

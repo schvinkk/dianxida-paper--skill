@@ -1,449 +1,155 @@
 ---
 name: thesis-format-dxat
 description: |
-  通用智能体技能：按照滇西应用技术大学毕业论文模板格式排版Word文档。适用于所有支持 Markdown Skill 的 AI 智能体（QoderWork、Claude、GPT、Cursor、Copilot 等）。以例文为基底，通过OOXML层面操作实现精确排版，包括分节符、页眉页脚、目录域代码、封面标题、页码格式等。适用于用户提交论文草稿并要求按模板格式化的场景。触发词：毕业论文排版、论文格式化、滇西大模板、thesis formatting、学位论文排版。
-install_method: upload
+  PaperForge 论文工坊（原滇西大论文排版 Skill 全面升级）：论文多引擎查重（PaperPass 公共库代理 / 公开学术源预检 / 自建库纵横互查 / AIGC 预检）、辅助改写、学校规则 Word 排版、Web 工作台与 HTTP API。适用于需要论文排版、查重、AIGC 检测、自建库互查、格式预检与论文工坊平台开发的场景。触发词：毕业论文排版、论文查重、AIGC检测、AI率检测、自建库查重、横向互查、论文改写、滇西大模板、学位论文排版、PaperForge、thesis formatting。
 ---
 
-# 滇西应用技术大学毕业论文排版 Skill
+# PaperForge 论文工坊（Skill 入口）
 
-## 核心原则：复制粘贴，不要自创
+本项目既是可上传安装的 AI Skill，也是完整的论文工坊平台（Python 包 `paperforge`）：同一套引擎既可通过命令行/本 Skill 离线使用，也可通过 Web 工作台、HTTP API 与 JS SDK 接入网站商业化运行。
 
-**绝对不要从零创建格式。** 必须以例文文档为基底，复制其 XML 结构，只替换内容。例文已经包含了学校要求的所有样式定义（字体、段落、间距、页眉页脚样式），从零创建必然出错。
+> 唯一事实来源是仓库代码与文档；如果本文件与 `python -m paperforge <cmd> --help` 不一致，以 `--help` 为准。
 
-## 铁律：样式 ID 因文档而异，必须动态分析
+## 何时使用
 
-**绝不能硬编码样式 ID。** 不同文档的样式 ID 完全不同，即使是同一模板派生的文档也会因编辑历史产生差异。
+- **Word 论文排版**：按滇西应用技术大学（`dxat`）或其他学校规则（`generic` / 自定义 JSON）对 `.docx` 排版，输出排版文件与校验报告。
+- **查重与预检**：对 `.docx / .pdf / .txt / .md` 做 PaperPass 公共库、公开学术源、自建库、AIGC 多引擎检测，输出 HTML / Markdown / PDF / JSON 报告。
+- **自建库互查**：把多篇往届/班级论文作为库，纵向比对新论文，或同批次横向两两互查。
+- **辅助改写**：在不改变原意、保留数字与文献引用的前提下降低模板化表达，支持纯文本和 Word 段落级改写。
+- **平台化使用**：启动 Web 工作台/API，提供注册登录、上传检测、Mock/微信/支付宝/易支付、双维度报告、自建库、排版、投诉与后台管理。
 
-四文档样式 ID 对比（实测数据）：
-
-| 样式名称 | 模板(.docx) | 例文 | 1.毕业论文+学校正确格式 |
-|----------|:-----------:|:----:|:----------------:|
-| Normal（正文） | 1 | 1 | 1 |
-| heading 1（一级标题） | 2 | 2 | 2 |
-| heading 2（二级标题） | 3 | 3 | 3 |
-| heading 3（三级标题） | 4 | 4 | 4 |
-| toc 1（一级目录） | **8** | **10** | **9** |
-| toc 2（二级目录） | **7** | **11** | **8** |
-| toc 3（三级目录） | **6** | **7** | **7** |
-| header（页眉样式） | **11** | **9** | **12** |
-| footer（页脚样式） | **10** | **8** | **11** |
-| Plain Text | 9 | 12 | **10** |
-| Title | 12 | — | **14** |
-| Body Text Indent | 5 | 6 | **6** |
-| TOC 标题1（自定义） | 15 | — | **19** |
-
-**操作前必须运行分析脚本**，从例文的 `styles.xml` 中按样式名称查找实际 ID，再用这些 ID 进行后续操作。详见 [ooxml-reference.md](ooxml-reference.md) 中的动态分析脚本。
-
-### 关键发现：样式定义 vs 实际 run 覆盖
-
-**样式定义中的字号 ≠ 段落中实际显示的字号。** 论文中 run 级别的 `<w:sz>` 会覆盖样式定义。排版时必须按 run 级别的实际值来设置：
-
-| 样式 | 样式定义中的 sz | 实际 run 覆盖 sz | 实际字号 |
-|------|:--------------:|:----------------:|:-------:|
-| heading 1 | sz=30 (15pt) | **sz=32 (16pt = 三号)** | 三号 |
-| heading 2 | sz=36 (18pt) | **sz=28 (14pt = 四号)** | 四号 |
-| heading 3 | sz=28 (14pt) | **sz=24 (12pt = 小四)** | 小四 |
-| toc 1 | sz=30 (15pt) | **sz=24 (12pt = 小四)** | 小四 |
-| toc 2 | sz=28 (14pt) | **sz=24 (12pt = 小四)** | 小四 |
-| toc 3 | — | **sz=24 (12pt = 小四)** | 小四 |
-| header | sz=18 (9pt) | **sz=21 (10.5pt = 五号)** | 五号 |
-| footer | sz=18 (9pt) | **sz=21 (10.5pt = 五号)** | 五号 |
-
-**结论：所有格式操作应以 run 级别的实际值为准，不能只看样式定义。**
-
-## 铁律：绝不修改用户的文字内容
-
-**排版只改格式，不动内容。** 用户写了什么就是什么，绝不能擅自修改、删减、润色或重写用户的论文正文。
-
-具体规则：
-
-- 正文段落、标题文字、摘要内容、关键词 — **原样保留**，只调整字体、字号、缩进等格式属性
-- 唯一允许的文字变更：标题中的空格规范化（"摘要"→"摘  要"、"目录"→"目  录"、"致谢"→"致  谢"）
-- 封面信息（学院、专业、姓名等）— 从草稿中提取后填入，不改写
-- 参考文献条目 — 原样保留，只调格式（字号、字体、缩进、标点规范化）
-- 如果用户的文字有明显的错别字或语法问题 — **不直接修改**，而是在输出后以清单形式提醒用户自行修正
-
-**违反此规则等同于破坏用户论文，是最高级别的错误。**
-
-## 附加任务：AI 率检查与优化
-
-排版完成后，必须帮用户评估论文的 AI 生成率（AI detection rate），并给出优化建议：
-
-### 检查方法
-
-1. **提取全文正文**（不含封面、声明、目录、参考文献），逐段分析
-2. **识别 AI 痕迹特征**：
-   - 过度使用"首先...其次...最后..."等模板化连接词
-   - 段落开头千篇一律的总结句
-   - 过于工整的并列结构（三个以上的并列短句）
-   - 空洞的过渡句（"综上所述"、"总而言之"、"由此可见"高频出现）
-   - 学术腔过重但缺乏具体数据/实验细节支撑
-   - 同义词替换过于精准（人写作时不会每段都换不同说法）
-3. **逐段评分**：每段给出 AI 嫌疑等级（低/中/高）
-4. **输出诊断报告**：列出所有"高风险"段落及具体问题
-
-### 优化建议
-
-对 AI 率偏高的段落，提供具体的改写方向（**不直接改写，只给建议**）：
-
-- 加入个人实验数据、具体数值、本校特色的表述
-- 打破过于工整的并列结构，用口语化但不失学术的表达
-- 减少模板化连接词，换成更自然的过渡
-- 插入引用具体文献的讨论（"正如张三(2023)的研究所示..."）
-- 适当加入限定性表述（"在本实验条件下"、"基于滇西地区的实际情况"）
-
-### 输出格式
-
-```
-=== AI 率诊断报告 ===
-总体评估：中/高/低
-高风险段落：
-  - 第X章第X节（para N）：[问题描述] → [改写建议]
-  - ...
-建议用户重点修改的段落数量：X 段
-```
-
-## 附加任务：内容完善提醒
-
-排版过程中，如果发现论文内容有以下问题，在输出后以清单形式提醒用户：
-
-- **缺失部分**：缺少摘要/Abstract/关键词/致谢/参考文献等必要章节
-- **格式提醒**：图表缺少标题或编号、公式缺少编号、参考文献引用格式不统一
-- **内容薄弱**：某个章节明显篇幅过短（如"结论"只有一两句话）、讨论部分缺乏深度分析
-- **数据缺失**：实验结果部分缺少具体数据、表格或图表
-- **引用问题**：正文中出现引用标记但参考文献列表中没有对应条目，或反之
-- **中英文摘要不匹配**：中文摘要和 Abstract 内容明显不对应
-
-**注意：只提醒，不代改。内容完善是用户自己的事。**
-
-## 所需输入文件
-
-- **例文文档**（.docx）— 已完成且排版正确的论文，作为格式基底
-- **模板文档**（.docx）— 学校空白模板，用于参考结构和格式要求
-- **论文草稿**（.docx）— 用户的原始内容
-
-## 学校格式要求汇总（模板17条规则提炼）
-
-以下规则从模板文档的"格式要求1-17"中提取，是排版的权威依据：
-
-### 封面
-- 格式要求1：中文标题 — 宋体，三号(16pt)，加粗，居中
-- 格式要求2：英文标题 — Times New Roman，三号，加粗，居中
-- 格式要求3：学生信息栏 — 宋体，四号(14pt)，日期格式如"2023年10月1日-2024年6月15日"
-
-### 摘要与关键词
-- 格式要求4："摘  要"标题 — 字间空2格，黑体，三号，加粗，居中，段前12磅段后6磅
-- 摘要正文 — 首行缩进2字符，宋体，小四(12pt)
-- "关键词"标签 — 首行缩进2字符，黑体，小四，加粗
-
-### Abstract
-- 格式要求6："Abstract"标题 — Times New Roman，三号，加粗，居中，段前12磅段后6磅
-- Abstract正文 — 首行缩进2字符，Times New Roman，小四
-- "Key Words"标签 — 首行缩进2字符，Times New Roman，小四，加粗
-
-### 目录
-- 格式要求7："目  录"标题 — 字间空2格，黑体，三号，加粗，居中
-- 一级目录 — 顶格，黑体，小四，右对齐
-- 二级目录 — 首行缩进2字符，宋体，小四，右对齐
-- 三级目录 — 首行缩进4字符，宋体，小四，右对齐
-
-### 正文
-- 格式要求8：一级标题(heading 1) — 黑体，三号，加粗，居中，段前12磅段后6磅
-- 二级标题(heading 2) — 黑体，四号，加粗，左对齐，段前6磅段后0磅
-- 三级标题(heading 3) — 黑体，小四，加粗，左对齐
-- 正文 — 宋体/Times New Roman，小四，两端对齐，首行缩进2字符
-
-### 页眉页脚
-- 格式要求5：页码 — 页脚方式，五号，页面底端居中；摘要/Abstract/目录用罗马数字各自编号，正文用阿拉伯数字
-- 格式要求10：页眉 — 从正文第1页开始，内容为当前页完整一级标题文字，宋体，五号，居中
-
-### 图表公式
-- 格式要求11：图序和图题 — 空一格，置于图下方居中，中文黑体/数字TNR，小四
-- 格式要求12：表序和表题 — 空一格，置于表格上方居中，中文黑体/数字TNR，小四；表格内容宋体/TNR五号
-- 格式要求13：三线表 — 各栏标注量和单位，不用"同上"/"同左"
-- 格式要求14：公式 — 另起一行居中，编号在右侧行末，TNR小四
-
-### 参考文献
-- 格式要求9：引用 — 按顺序编号，序号置于引用部分右上角，TNR小四
-- 格式要求16：标题同heading 1；正文中文宋体/英文TNR，五号，逗号句号用半角TNR
-
-### 致谢/附录
-- 格式要求15：标题 — 字间空2格，字体字号同heading 1
-
-### 页面设置
-- 格式要求17：A4幅面，页边距上下2.5cm/左3.0cm/右2.0cm，行距多倍1.25，双面印刷
-
-## 整体工作流
-
-```
-Task Progress:
-- [ ] Step 0: 运行分析脚本，提取例文/模板的样式 ID 映射和分节符结构
-- [ ] Step 1: 解压三个文档，分析段落结构
-- [ ] Step 2: 以例文为基底，保留前置部分（封面到声明）
-- [ ] Step 3: 替换/填入封面标题
-- [ ] Step 4: 处理摘要、Abstract、目录部分
-- [ ] Step 5: 按一级标题分节，插入分节符和页眉页脚
-- [ ] Step 6: 生成域代码目录
-- [ ] Step 7: 处理参考文献格式
-- [ ] Step 8: 更新 relationships 和 Content_Types
-- [ ] Step 9: 打包输出并验证
-```
-
-### Step 0: 动态分析（必须最先执行）
-
-在操作任何 XML 之前，**必须**运行动态分析脚本，从例文和模板的 `styles.xml` 中提取以下信息：
-
-```python
-# 按样式名称查找实际 ID
-style_name_map = {}
-for style in styles_root.findall(f'{wns}style'):
-    name_el = style.find(f'{wns}name')
-    if name_el is not None:
-        style_name_map[name_el.get(f'{wns}val')] = style.get(f'{wns}styleId')
-
-# 关键样式查找
-heading1_id = style_name_map.get('heading 1')   # 通常为 2
-header_style_id = style_name_map.get('header')   # 可能为 9/11/12
-footer_style_id = style_name_map.get('footer')   # 可能为 8/10/11
-toc1_id = style_name_map.get('toc 1')            # 可能为 8/9/10
-toc2_id = style_name_map.get('toc 2')            # 可能为 7/8/11
-toc3_id = style_name_map.get('toc 3')            # 可能为 6/7
-```
-
-后续所有涉及样式 ID 的操作，都必须用这里查到的动态值，不能写死。
-
-### Step 1: 解压分析
-
-```python
-import zipfile, os
-for name, path in [('example', '例文.docx'), ('template', '模板.docx'), ('review', '草稿.docx')]:
-    dest = f'{name}_unpacked'
-    with zipfile.ZipFile(path) as z:
-        z.extractall(dest)
-```
-
-用 `xml.etree.ElementTree` 解析 `word/document.xml`，遍历所有 `<w:p>` 段落，记录：每个段落的序号、文本内容、样式 ID（`pStyle`）、是否包含 `sectPr`（分节符）。
-
-**关键：必须先跑一遍分析脚本，搞清楚例文里每个分节符的位置和对应的页眉内容。** 参考 [ooxml-reference.md](ooxml-reference.md) 中的完整分析脚本。
-
-### Step 2: 保留例文前置部分
-
-例文的前 N 个段落（封面页、独创性声明、版权授权书等）直接保留，不替换。这些段落的格式完全正确，不要动。
-
-通常例文在某个段落开始正文内容（摘要），找到这个分界点，保留之前的所有段落。
-
-**前置部分结构（实测）：**
-- 封面页：校名(方正小标宋_GBK sz=44) → 空行 → 论文标题(宋体 sz=32 加粗居中) → 英文标题(Times New Roman sz=32 加粗居中) → 学院/专业/班级/姓名/学号/指导教师/日期(宋体 sz=28)
-- 独创性声明：标题(黑体 sz=30 加粗居中) → 正文(宋体 sz=24 首行缩进2字符) → 签名行
-- 版权授权书：标题(黑体 sz=30 加粗居中) → 正文(宋体 sz=24) → 签名行
-
-### Step 3: 封面标题
-
-例文的封面页通常有两个标题段落（中文标题、英文标题），位置固定。找到它们后：
-
-- 中文标题：宋体三号加粗居中（`sz=32, szCs=32, b, jc=center`）
-- 英文标题：Times New Roman 三号加粗居中（`rFonts ascii/hAnsi="Times New Roman"`）
-
-只替换 `<w:t>` 中的文本，保留原有 `<w:rPr>` 格式属性。
-
-### Step 4: 摘要 / Abstract / 目录
-
-从论文草稿中提取这三个部分，注意：
-
-- "摘要" 改为 "摘  要"（中间两个全角空格）
-- "目录" 改为 "目  录"
-- 摘要标题样式：黑体三号加粗居中，段前12磅段后6磅（实测发现论文用 Title 样式来定义）
-- Abstract 标题：Times New Roman 三号加粗居中，heading 1 样式
-- 目录标题：黑体三号加粗居中
-- 目录条目用域代码格式（见 Step 6），替换掉草稿中的手动目录
-
-### Step 5: 分节符与页眉（最关键）
-
-> **这是整个排版中最容易出错的部分。**
-
-详见 [ooxml-reference.md](ooxml-reference.md) 中的完整说明。核心规则：
-
-#### 规则 1：sectPr 放在当前 section 的最后一段
-
-分节符 `<w:sectPr>` 定义的是**到此段落为止的 section** 的属性。所以：
-
-- 摘要 section → sectPr 放在摘要内容的**最后一段**上
-- 引言 section → sectPr 放在引言最后一段上
-- 以此类推
-
-**错误做法**：在新插入的空白段落上放 sectPr，用下一节的 header — 这会导致页眉错位一节。
-
-**正确做法**：当遇到下一个一级标题时，把 sectPr 应用到 review_content 中该标题**之前**的最后一段。
-
-```python
-# 正确逻辑
-if next_para_index in sect_end_map:
-    _, hdr_rid, ftr_rid, pgfmt, pgstart = sect_end_map[next_para_index]
-    # 找到 review_content 中的上一段
-    target = review_content[-1]  # 或向上跳过合成段落
-    set_sect_break(target, hdr_rid, ftr_rid, pgfmt, pgstart)
-```
-
-#### 规则 2：每个 section 的 header 显示该 section 自己的标题
-
-| Section | 页眉内容 |
-|---------|---------|
-| 封面到目录 | 无页眉（空白 header） |
-| 引言 | "引言"（去掉编号） |
-| 资料与方法 | "资料与方法" |
-| ... | （去掉章节编号） |
-| 参考文献 | "参考文献" |
-| 附录（如有） | "附录" |
-| 致谢 | "致谢" |
-
-**注意**：页眉显示的是**当前 section** 的一级标题，不是下一个 section 的。页眉从正文第一页（引言）开始设置，前置部分（摘要/Abstract/目录）不设页眉。
-
-#### 规则 3：最后一个 section 由 body 级 sectPr 定义
-
-文档最后一个 section（致谢）的页眉页脚由 `<w:body>` 直接子元素 `<w:sectPr>` 定义，不在段落上。
-
-#### 规则 4：命名空间
-
-headerReference 和 footerReference 的 `type` 属性必须用 relationships 命名空间 `r:type`，不是 `w:type`：
-
-```python
-hr.set(f'{rns}type', 'default')  # rns = relationships namespace
-# 绝不能写 hr.set(f'{wns}type', 'default')
-```
-
-#### 规则 5：页码格式（实测验证）
-
-| Section | pgNumType | 说明 |
-|---------|-----------|------|
-| 封面 section | `upperRoman start=1` | 封面不显示页码 |
-| 声明+授权 section | 不设（继承 decimal） | 不显示页码 |
-| 摘要 section | `upperRoman start=1` | 摘要页 = I |
-| Abstract section | `upperRoman start=1` | Abstract = I |
-| 目录 section | `upperRoman`（不设start） | 继承上节 = II, III... |
-| 引言 section | `decimal start=1` | 正文第一页 = 1 |
-| 后续正文各节 | `decimal`（不设start） | 连续编号 |
-
-**注意**：每个 section 的 sectPr 上设置的 pgNumType 控制的是**该 section 自身**的页码格式。
-
-### Step 6: 域代码目录
-
-目录条目必须是域代码格式（不是纯文本加点号），匹配例文结构：
-
-```
-TOC \o "1-3" \h \u
-  ├─ HYPERLINK \l _Toc{id} → [标题文本] → TAB → PAGEREF _Toc{id} \h
-  ├─ ...（每个条目一行）
-  └─ TOC field end
-```
-
-- 一级标题用 toc 1 样式（**动态 ID，从 styles.xml 查**）
-- 二级标题用 toc 2 样式
-- 三级标题用 toc 3 样式
-- 制表位：右对齐，点线前导，`pos` 值从例文的 toc 1 样式定义中提取（论文中为 `pos="8777"`，不同文档可能不同）
-- 外层用 HYPERLINK 域，内层用 PAGEREF 域
-
-**目录条目的字体规则（实测）：**
-- 一级目录：黑体（数字/英文用 Times New Roman），小四(sz=24)，右对齐
-- 二级目录：宋体（数字/英文用 Times New Roman），小四(sz=24)，首行缩进2字符，右对齐
-- 三级目录：宋体（数字/英文用 Times New Roman），小四(sz=24)，首行缩进4字符，右对齐
-
-### Step 7: 参考文献格式
-
-参考文献格式要求（格式要求16）：
-
-- 标题"参考文献"用 heading 1 样式（黑体三号加粗居中）
-- 条目字号为五号（`sz=21, szCs=21`，即 10.5pt）
-- 中文用宋体，西文用 Times New Roman（`rFonts ascii/hAnsi="Times New Roman"`）
-- **逗号、句号用半角**（TNR），不用全角标点
-- 去掉首行缩进（`ind firstLine="0", firstLineChars="0"`）
-- 两端对齐（`jc=both`）
-- 行距：`line=300 auto`（多倍行距1.25倍）
-- 无悬挂缩进（`left=0`）
-
-### Step 8: 更新 XML 关系
-
-在 `word/_rels/document.xml.rels` 中添加所有新 header/footer 文件的 Relationship 条目：
-
-```xml
-<Relationship Id="rId30" Type="...header" Target="header7.xml"/>
-<Relationship Id="rId31" Type="...footer" Target="footer7.xml"/>
-```
-
-在 `[Content_Types].xml` 中添加 Override 条目。
-
-### Step 9: 打包验证
+## 环境与安装
 
 ```bash
-python pack.py merged_unpacked output.docx --original 例文.docx --validate false
+pip install -e .                 # 开发安装，得到 paperforge 命令
+paperforge --version
+paperforge doctor                # 检查依赖、数据目录、密钥与默认密码风险
 ```
 
-验证清单：
+- Python ≥ 3.10；核心依赖：`python-docx`、`pypdf`、`lxml`、`httpx`、`SQLAlchemy`、`cryptography`、`reportlab`、`fastapi`、`uvicorn`。
+- 不需要前端构建工具：Web 工作台为原生静态 SPA，由 FastAPI 直接托管。
+- Docker 部署见 `Dockerfile`、`docker-compose.yml`，完整说明见 `docs/DEPLOYMENT.md`。
 
-- [ ] 封面中英文标题有内容且格式正确
-- [ ] 摘要页无页眉
-- [ ] 目录页无页眉
-- [ ] 引言页页眉显示"引言"
-- [ ] 每个章节页眉与内容标题一致
-- [ ] 参考文献页眉显示"参考文献"
-- [ ] 致谢页眉显示"致谢"
-- [ ] 附录页眉显示"附录"（如有附录）
-- [ ] 前置部分页码为罗马数字
-- [ ] 正文部分页码从 1 开始阿拉伯数字
-- [ ] 无多余空白页
+## 命令行速查（离线 Skill 形态）
 
-## 实测文档结构参考
+### 1. 学校规则排版
 
-### 论文（1.毕业论文+学校正确格式.docx）完整 section 结构
+```bash
+# 只做预检：输出字体/字号/行距/章节完整性等问题，不修改 Word
+paperforge format 论文.docx --profile dxat --dry-run
 
-| # | 段落范围 | 结束段落位置 | 页眉 | 页码格式 | 内容 |
-|---|---------|-------------|------|---------|------|
-| 1 | 0-20 | para 20 | 无 | upperRoman/1 | 封面 |
-| 2 | 21-37 | para 37 | 空header | upperRoman/1 | 独创性声明+版权授权书 |
-| 3 | 38-42 | para 42 | 空header | upperRoman/1 | 摘  要 |
-| 4 | 43-47 | para 47 | 空header | upperRoman(继承) | Abstract |
-| 5 | 48-85 | para 85 | 空header | upperRoman(继承) | 目  录 |
-| 6 | 86-92 | para 92 | "引言" | **decimal/1** | 1 引言 |
-| 7 | 93-108 | para 108 | "资料与方法" | decimal(连续) | 2 资料与方法 |
-| 8 | 109-1230 | para 1230 | "结果" | decimal(连续) | 3 结果 |
-| 9 | 1231-1256 | para 1256 | "分析与讨论" | decimal(连续) | 4 分析与讨论 |
-| 10 | 1257-1266 | para 1266 | "结论与展望" | decimal(连续) | 5 结论与展望 |
-| 11 | 1267-1297 | para 1297 | "参考文献" | decimal(连续) | 参考文献 |
-| 12 | 1298-1303 | body级sectPr | "致谢" | decimal(连续) | 致  谢 |
+# 正式排版（保留用户文字，只改格式；自动处理三线表/页眉）
+paperforge format 论文.docx --profile dxat -o 论文_排版.docx \
+  --meta 姓名=张三 --meta 学号=20230001 \
+  --report-json 排版报告.json
 
-**注意**：1304个段落，11个header（header5-11有内容），11个footer。
+# 缺少封面时按规则生成（可选）；自定义学校规则
+paperforge format 论文.docx --profile-file 我的学校规则.json --generate-cover
 
-### 例文（滇西大论文例文）section 结构
+# 规则管理
+paperforge profile list
+paperforge profile show dxat
+paperforge profile validate 我的学校规则.json
+paperforge profile parse-requirements 学校格式要求.docx -o 规则草稿.json
+```
 
-| # | 结束段落位置 | 页眉 | 内容 |
-|---|-------------|------|------|
-| 1 | P#21 | 无 | 封面 |
-| 2 | P#36 | 无 | 声明+授权 |
-| 3 | P#39 | 无（仅footer） | 摘要 |
-| 4 | P#43 | 无 | Abstract |
-| 5 | P#86 | 无 | 目录 |
-| 6 | P#97 | "引言" | 1 引言 |
-| 7 | P#107 | "材料与方法" | 2 材料与方法 |
-| 8 | P#193 | "结果与讨论" | 3 结果与讨论 |
-| 9 | P#195 | "结论" | 结论 |
-| 10 | P#215 | "参考文献" | 参考文献 |
-| 11 | body级 | "致谢" | 致  谢 |
+排版铁律（必须遵守，完整说明见下文“排版铁律与参考资料”）：
 
-## 踩坑总结
+- **只改格式，不改文字**：正文、标题、摘要、关键词、参考文献一律原样保留；唯一允许的文字变更是标题空格规范化（如“摘要”→“摘  要”）。
+- **绝不硬编码样式/正文内容**：不同文档的 OOXML 样式 ID 不同，必须动态分析；不得凭空重建版式。
+- **先预检，后生成**；交付时同时给出校验报告，并提醒用户自行修正错别字与内容问题。
 
-详见 [pitfalls-and-fixes.md](pitfalls-and-fixes.md)，常见错误：
+### 2. 多引擎查重与 AIGC 预检
 
-1. **硬编码样式 ID** — 不同文档 ID 不同，必须动态分析
-2. **页眉错位一节** — sectPr 放在了新空白段上，应该放在 section 最后一段
-3. **封面标题为空** — 只清空了文本没填入新标题
-4. **目录是纯文本** — 没有用域代码格式
-5. **页眉不显示** — `r:type` 写成了 `w:type`
-6. **多出空白页** — 分节符和分页符叠加
-7. **自创格式** — 没有复制例文，自己写样式定义
-8. **页眉/页脚 pStyle 写错** — 必须用例文中 header 样式的实际 ID
+```bash
+# 默认检测 PaperPass（公开库）与 AIGC；可同时指定多项
+paperforge check 论文.docx --types paperpass,academic,aigc \
+  --out-dir 检测报告 --json-stdout --fail-on-risk
 
-## 参考文件
+# 加入自建库纵向比对（目录递归载入多篇库文件）
+paperforge check 新论文.docx --types private,paperpass \
+  --library-dir 往届论文库 --library-name "2026 届论文库" \
+  --html 报告.html --pdf 报告.pdf
 
-- [ooxml-reference.md](ooxml-reference.md) — OOXML 技术细节、动态分析脚本、header/footer XML 模板
-- [pitfalls-and-fixes.md](pitfalls-and-fixes.md) — 完整踩坑记录和修复方案
-- [scripts/merge_thesis.py](scripts/merge_thesis.py) — 完整的合并排版脚本模板
+# 直接检测一段文本
+paperforge check --text "研究文本……" --types aigc --json-stdout
+
+# 将已保存的结果 JSON 重新渲染为三种格式
+paperforge report --result result.json --html 报告.html --md 报告.md --pdf 报告.pdf
+```
+
+- `--types`：`paperpass`（公共库，CLI 默认离线 Mock，`--paperpass-live` 走真实上游，需配置 `PAPERFORGE_PAPERPASS_API_URL/TOKEN`，且售价不得低于 1.40 元/千字）、`academic`（OpenAlex / Crossref / Semantic Scholar 开放元数据预检）、`private`（自建库）、`aigc`（本地启发式 + 可选外部服务，`--no-external-aigc` 可禁用）。
+- `--fail-on-risk`：检测达到风险阈值时设置非零退出码，便于 CI/批处理；`--json-stdout` 输出完整结构化结果。
+- 报告定位与边界：PaperPass Mock 仅用于演示与验收；公开学术源和本地 AIGC 是**预检**，不等同于任何官方查重/AIGC 检测结论。CLI 离线模式不包含下单支付环节，支付与账号体系在平台形态中提供。
+
+### 3. 自建库互查（离线）
+
+```bash
+# 纵向：单篇新论文对比库内多篇（直接输出报告文件）
+paperforge library check --mode vertical 新论文.docx \
+  --file 往届1.docx --file 往届2.pdf \
+  --json 互查结果.json --html 互查报告.html --pdf 互查报告.pdf
+
+# 横向：同一批次多篇两两互查（至少 2 篇）
+paperforge library check --mode horizontal 批次/*.docx --json 横向结果.json
+```
+
+### 4. 辅助改写
+
+```bash
+# 查看统计与改写建议（不写文件）
+paperforge rewrite 论文.docx --mode balanced --dry-run
+
+# Word 段落级改写：保留数字、文献引用 [1]、题注等结构
+paperforge rewrite 论文.docx --mode deep -o 论文_改写.docx --report-json 改写报告.json
+
+# 纯文本
+paperforge rewrite --text "综上所述，……" --mode light -o 改写.txt
+```
+
+- `light` 轻度润色、`balanced` 平衡、`deep` 深度；改写结果中的数字、引用编号、专有名词受保护，报告会记录保护项与统计。
+- 改写原文后必须由用户复核语义与引用准确性；不得把改写结果冒充“保证通过检测”。
+
+## 平台形态：Web 工作台、HTTP API 与 SDK
+
+```bash
+# 启动 Web 工作台 + API（默认 http://127.0.0.1:8000）
+paperforge serve --host 0.0.0.0 --port 8000 --data-dir ./var
+```
+
+- 首次启动自动建库并创建管理员（默认 `admin@paperforge.local` / `Admin@123456`，生产务必通过环境变量覆盖，`paperforge doctor` 会提示）。
+- **Web 工作台页面**：`/#/`（上传与检测）、`/#/records`（我的记录/订单）、`/#/pay/{orderNo}`（支付）、`/#/report/{taskId}`（双维度报告与下载）、`/#/library` 与 `/#/library/{id}`（班级/自建库：文档、批次互查、成员、套餐、设置）、`/#/rewrite`（文本/Word 改写）、`/#/profile` 或排版页（规则预检与排版）、`/#/privacy`（隐私说明）、`/#/admin`（后台）。
+- **核心 API**（全部 JSON/FormData，鉴权使用 `Authorization: Bearer <token>`）：
+  - 公共与认证：`GET /api/health`、`GET /api/pricing`、`GET /api/privacy`、`POST /api/auth/register`、`POST /api/auth/login`、`GET /api/auth/me`
+  - 查重支付闭环：`POST /api/check/upload` → `POST /api/check/{task_id}/pay` 或 `POST /api/orders/{order_no}/pay` → `POST /api/orders/{order_no}/mock-pay`（演示）或 `POST /api/payments/{provider}/notify` 第三方回调 → `GET /api/check/{task_id}/report` → `GET /api/check/{task_id}/report/download?format=html|md|pdf|json`
+  - 自建库：`POST /api/libraries`、`POST /api/library/{id}/import`、`DELETE /api/library/{id}/documents/{doc_id}`、`POST /api/library/check`、`POST /api/library/{id}/package`、成员管理等完整接口
+  - 改写/排版：`POST /api/rewrite`、`POST /api/rewrite/docx`、`POST /api/format`（生成/预检）、`GET /api/format/profiles`、`POST /api/format/profile/parse`
+  - 后台：定价管理（低于限价 422）、上游配置（拒绝知网）、订单/退款、任务、自建库、规则、隐私开关/清理、投诉处理、审计日志
+- **JS SDK**：`sdk/paperforge-api.js`（UMD，浏览器 `window.PaperForge` 或 Node `require`），方法覆盖健康检查、价目、登录、上传检测、支付轮询、报告下载、自建库、改写、排版与后台；示例见 `sdk/README.md`。
+- 接口字段、错误码与完整路由表见 `docs/API.md`；部署、HTTPS、Nginx、备份恢复与上线安全清单见 `docs/DEPLOYMENT.md`。
+
+## 排版铁律与参考资料
+
+升级为 PaperForge 后仍严格遵守原 DXAT 排版 Skill 的核心约束：
+
+1. **铁律：绝不修改用户的文字内容**（仅允许标题空格规范化；错别字/语法问题输出清单由用户自行修正）。
+2. **铁律：样式 ID 因文档而异，必须动态分析**；样式定义字号不等于实际显示字号，以 run 级别实际值为准。
+3. 以学校例文/模板为基底，在 OOXML 层面处理分节、页眉页脚、目录域、封面、页码、三线表等；优先使用 `paperforge format` 的规则引擎与预检。
+4. **AI 率检查与优化建议**：使用 `paperforge check --types aigc` 或平台 AIGC 预检生成逐段风险；只给修改方向与建议，不擅自替用户重写正文；建议包括补充真实实验数据/本校特色表述、打破工整并列、减少模板化连接词、增加具体文献讨论与限定性表述。
+
+完整旧版指引与 OOXML 参考资料已归档到 `references/`：
+
+- [references/dxat-formatting-guide.md](references/dxat-formatting-guide.md)：原 DXAT 排版 Skill 全文（章节规范、封面、目录、页眉、页码、三线表、参考文献、AI 率诊断格式等）。
+- [references/ooxml-reference.md](references/ooxml-reference.md)：动态样式分析脚本、OOXML 操作参考。
+- [references/pitfalls-and-fixes.md](references/pitfalls-and-fixes.md)：实测踩坑与修复清单。
+- `scripts/merge_thesis.py`：旧版辅助脚本，保留作兼容参考；新流程请优先使用 `paperforge` CLI。
+
+内置规则文件：`paperforge/data/profiles/dxat.json`、`paperforge/data/profiles/generic.json`；规则 JSON 结构可用 `paperforge profile show dxat` 查看。
+
+## 安全、隐私与合规边界
+
+- 平台默认将上传文档在内存中解析，检测后不保留原文；数据库只存任务元数据、订单、摘要与报告片段；临时缓存有 TTL 与定时清理；支持后台隐私开关与数据清理（详见 `docs/PRIVACY_AND_COMPLIANCE.md`）。
+- 普通用户检测**默认不会**自动进入任何自建库；只有用户显式勾选或管理员主动导入后才参与后续比对。
+- 严禁对接知网/CNKI 等未授权上游；PaperPass 售价不得低于 1.40 元/千字；后台保存低于限价的定价会被拒绝。
+- 仓库默认的支付、PaperPass、外部 AIGC/LLM 为 Mock/离线适配；真实商用需要部署方自行申请商户与上游账号并配置，配置方式见 `.env.example` 与 `docs/DEPLOYMENT.md`。
+- 安全披露与凭据处理见 `SECURITY.md`；验收标准逐条对照见 `docs/ACCEPTANCE.md`。

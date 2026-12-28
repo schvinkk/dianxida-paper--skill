@@ -7,6 +7,18 @@ venv/
 env/
 *.egg-info/
 .pytest_cache/
+build/
+dist/
+
+# ---------- 运行时数据 / 前端依赖 ----------
+var/
+node_modules/
+*.db
+*.sqlite3
+*.sqlite
+
+# ---------- 旧版技能分发包（已由 paperforge-skill.zip 替代，不再入库） ----------
+thesis-format-dxat.zip
 
 # ---------- 环境变量 / 密钥 ----------
 .env

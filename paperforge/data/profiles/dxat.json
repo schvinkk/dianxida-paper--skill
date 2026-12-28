@@ -1,0 +1,302 @@
+{
+  "id": "dxat",
+  "name": "滇西应用技术大学毕业论文",
+  "school": "滇西应用技术大学",
+  "version": "1.0",
+  "description": "依据滇西应用技术大学毕业论文模板 17 条格式要求整理：A4 / 上下 2.5cm / 左 3.0cm / 右 2.0cm / 行距 1.25 / 黑体标题+宋体正文 / 分节页眉页码 / 域代码目录 / 三线表。",
+  "page": {
+    "width_twips": 11906,
+    "height_twips": 16838,
+    "margin_top_cm": 2.5,
+    "margin_bottom_cm": 2.5,
+    "margin_left_cm": 3.0,
+    "margin_right_cm": 2.0,
+    "header_cm": 1.5,
+    "footer_cm": 1.75,
+    "line_spacing": 1.25,
+    "duplex": true
+  },
+  "fonts": {
+    "body_east": "宋体",
+    "heading_east": "黑体",
+    "latin": "Times New Roman"
+  },
+  "styles": {
+    "body": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "heading1": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "heading2": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 14,
+      "bold": true,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 0
+    },
+    "heading3": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": true,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "abstract_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "abstract_en_title": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "abstract_body": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "abstract_en_body": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "toc1": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc2": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc3": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 4,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "header": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center",
+      "border_bottom": true
+    },
+    "footer": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center"
+    },
+    "caption": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 3,
+      "space_after_pt": 3
+    },
+    "table": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.0,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "reference": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "cover_school": {
+      "font": "方正小标宋_GBK",
+      "fallback_font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 22,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 12
+    },
+    "cover_title": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 6
+    },
+    "cover_en_title": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 6
+    },
+    "cover_info": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 14,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "declaration_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    }
+  },
+  "options": {
+    "toc_levels": 3,
+    "header_strip_number_prefix": true,
+    "header_include_on_front": false,
+    "page_number_front": "upperRoman",
+    "page_number_body": "decimal",
+    "three_line_tables": true,
+    "max_heading_length": 60
+  },
+  "cover": {
+    "school_name": "滇西应用技术大学",
+    "fields": ["学院", "专业", "班级", "姓名", "学号", "指导教师", "起止日期"]
+  },
+  "special_headings": {
+    "abstract_cn": ["摘要"],
+    "abstract_en": ["Abstract"],
+    "toc": ["目录"],
+    "references": ["参考文献"],
+    "acknowledgements": ["致谢"],
+    "appendix": ["附录"]
+  },
+  "rules": [
+    "格式要求1：中文标题 — 宋体，三号(16pt)，加粗，居中",
+    "格式要求2：英文标题 — Times New Roman，三号，加粗，居中",
+    "格式要求3：学生信息栏 — 宋体，四号(14pt)",
+    "格式要求4：摘要标题字间空 2 格，黑体，三号，加粗，居中，段前 12 磅段后 6 磅；正文宋体小四，首行缩进 2 字符",
+    "格式要求5：页码页脚居中，五号；摘要/Abstract/目录罗马数字，正文阿拉伯数字从 1 开始",
+    "格式要求6：Abstract 标题 TNR 三号加粗居中；正文 TNR 小四；Key Words 标签加粗",
+    "格式要求7：目录标题黑体三号加粗居中；一级目录顶格黑体小四，二级缩进 2 字符宋体，三级缩进 4 字符宋体",
+    "格式要求8：一级标题黑体三号加粗居中段前 12 磅段后 6 磅；二级标题黑体四号加粗左对齐段前 6 磅；三级标题黑体小四加粗左对齐；正文宋体/TNR 小四两端对齐首行缩进 2 字符",
+    "格式要求9：引用按顺序编号，序号置于引用部分右上角，TNR 小四",
+    "格式要求10：页眉从正文第 1 页开始，内容为当前页完整一级标题文字，宋体五号居中",
+    "格式要求11：图序和图题空一格，置于图下方居中，中文黑体/数字 TNR 小四",
+    "格式要求12：表序和表题空一格，置于表格上方居中，中文黑体/数字 TNR 小四；表格内容宋体/TNR 五号",
+    "格式要求13：三线表，各栏标注量和单位，不用同上/同左",
+    "格式要求14：公式另起一行居中，编号在右侧行末，TNR 小四",
+    "格式要求15：致谢/附录标题字间空 2 格，字体字号同一级标题",
+    "格式要求16：参考文献标题同一级标题；正文中文宋体/英文 TNR 五号，逗号句号半角 TNR",
+    "格式要求17：A4 幅面，页边距上下 2.5cm/左 3.0cm/右 2.0cm，行距多倍 1.25，双面印刷"
+  ]
+}
