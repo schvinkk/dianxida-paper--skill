@@ -2,6 +2,37 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [1.1.0] - 2026-12-29
+
+细节打磨与安全加固版本：仓库更名为 **`schvinkk/paperforge`**，新增可编辑 Word 报告、AIGC 启发式 2.0、上传安全加固、TypeScript 类型声明与 OpenAPI 资产，并补齐网站接入文档。
+
+### 新增
+
+- **Word 报告导出**：`paperforge/report.py` 新增 `render_check_docx(task, full)`（python-docx），输出封面标题、指标表、来源表、命中片段高亮、AIGC 信号表/高风险段落/建议、免责声明、页脚 `PAGE / NUMPAGES` 域；同时兼容单任务检测与 `library_batch`。全形态可用：Web 报告页下载栏新增 Word 按钮；`GET /api/check/{task_id}/report/download?format=docx`（非法格式仍 400 `invalid_format`）；CLI `check --docx`、`--out-dir` 自动生成 `_报告.docx`、`report --docx`；SDK `downloadReport(taskId, 'docx')`。
+- **上传安全加固**：`paperforge/text.py` 校验文件魔数与内部结构，docx 限制 ZIP 条目数（≤512）、总解压体积（≤200MB）、大条目压缩比（>120，防压缩炸弹）并要求 `[Content_Types].xml`；lxml 安全解析器禁用实体/DTD/网络/恢复模式（防 XXE 与超大实体）；文本文件支持 UTF-16 BOM 并拒绝 NUL 二进制伪装；损坏/加密 PDF 给出明确错误。
+- **AIGC 启发式 2.0（`aigc-heuristic-2.0`）**：新增过渡/连接词密度、Burstiness（句长方差）、长句比例、词汇多样性（汉字 bigram 去重率）、段落长度均匀度、图表/引用标记等特征；新增 4 个信号（`connector_density`、`burstiness`、`lexical_diversity`、`paragraph_uniformity`）并扩展 `metrics`（`engineVersion`、`burstiness`、`longSentenceRatio`、`lexicalDiversity`、`connectorDensityPer100`、`figureTableRefs`、`citationMarkers` 等）；报告页展示特征 chips，逐段分析附 features。
+- **SDK 与接口资产**： `sdk/paperforge-api.d.ts`（完整 TypeScript 类型声明）与 `sdk/package.json`（`npm test`）；`docs/openapi.json` 静态快照（50 paths / 60 operations）并新增契约测试确保与运行时一致、operationId 唯一、版本同步；修复 `/api/payments/{provider}/notify` GET/POST 操作 ID 重复问题（拆分为 `payment_notify_get` / `payment_notify_post`）。
+- **网站接入文档**：`docs/INTEGRATION.md`（部署拓扑、Nginx 片段、10 分钟接入流程、TypeScript 示例、支付回调、常见坑、验收清单），供网站前端/后端/AI 直接按文档集成。
+- **测试**：新增 `tests/test_report_docx_and_security.py`（4 项：docx 报告结构、UTF-16、二进制/伪文件拒绝、压缩炸弹与坏 PDF 等）与 `tests/test_docs_contract.py`（2 项：OpenAPI 快照与运行时一致性、版本与 SDK 资产同步）；全量 pytest 增至 59 项，SDK Node 测试 4 项。
+
+### 变更
+
+- 仓库由 `schvinkk/dianxida-paper--skill` 更名为 **`schvinkk/paperforge`**（GitHub 旧链接 301 重定向）；`pyproject.toml` 项目 URL、README 克隆地址与 CI badge 同步更新。
+- 版本号同步至 `1.1.0`（`paperforge/__init__.py`、`sdk/package.json`、`sdk/paperforge-api.js`、`docs/openapi.json`、`docker-compose.yml` 镜像标签）。
+- 文档同步 Word 报告、AIGC 2.0 字段、上传安全边界与新仓库地址。
+
+### 修复
+
+- 修复 OpenAPI 中支付回调 GET/POST 操作 ID 重复问题（此前导致客户端/SDK 生成器命名冲突）。
+- 修复 API 文档与实际路径不一致（Swagger UI 为 `/api/docs`，运行时 OpenAPI 为 `/api/openapi.json`）；修正 `payMethod` 仅支持 `wechat` / `alipay` 的示例。
+
+### 已知限制
+
+- 真实 PaperPass / 微信 / 支付宝 / 易支付 / 外部 AIGC / LLM 凭据未随仓库提供，仅以 Mock/离线协议测试验证；上线前需自行配置并小额联调。
+- 微信 Native 未集成二维码图片渲染库，订单页提供支付文案/链接复制降级。
+- 单进程任务队列与内存 TTL 缓存，默认单 worker；多实例横向扩展需共享缓存与外部队列。
+- 未内置 Alembic 迁移；首次启动自动建表，跨版本升级前请备份。
+
 ## [1.0.0] - 2026-12-28
 
 首个可商用形态大版本：由「滇西应用技术大学毕业论文排版 Skill」深度重做为 **PaperForge 论文工坊**，一个仓库提供 AI Skill / CLI / Web SPA / HTTP API / JavaScript SDK 五种形态，补齐论文查重、自建库互查、AIGC 预检、辅助改写、规则排版与计费后台全链路。

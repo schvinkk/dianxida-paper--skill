@@ -31,7 +31,7 @@ from ..formatting import FormatError, format_docx
 from ..profile import get_builtin_profile, list_builtin_profiles, normalize_profile
 from ..providers.paperpass import MockPaperPassProvider, PaperPassClient, PaperPassError, assert_no_cnki
 from ..providers.payments import MockPaymentGateway, PaymentGateway, PaymentGatewayError, build_payment_gateway
-from ..report import render_check_html, render_check_md, render_check_pdf
+from ..report import render_check_docx, render_check_html, render_check_md, render_check_pdf
 from ..rewrite import RewriteError, build_llm_from_env, rewrite_docx, rewrite_text
 from ..text import DocumentParseError, mask_filename, parse_document
 from .cache import TTLCache
@@ -656,8 +656,7 @@ def create_app(
             return PlainTextResponse("success")
         return {"code": "SUCCESS", "message": "成功", "duplicate": bool((result or {}).get("duplicate")), "newlyPaid": bool((result or {}).get("newlyPaid"))}
 
-    @app.api_route("/api/payments/{provider}/notify", methods=["GET", "POST"])
-    async def payment_notify(provider: str, request: Request):
+    async def _handle_payment_notify(provider: str, request: Request):
         s = _st(request)
         prov = (provider or "").lower()
         if s.gateway.name == prov:
@@ -688,6 +687,14 @@ def create_app(
         result = process_payment_notification(s, notification)
         schedule_order_task(s, result.get("order"))
         return _ack_provider(prov, result)
+
+    @app.get("/api/payments/{provider}/notify")
+    async def payment_notify_get(provider: str, request: Request):
+        return await _handle_payment_notify(provider, request)
+
+    @app.post("/api/payments/{provider}/notify")
+    async def payment_notify_post(provider: str, request: Request):
+        return await _handle_payment_notify(provider, request)
 
     @app.get("/pay/mock/{order_no}", response_class=HTMLResponse)
     def mock_pay_page(order_no: str, request: Request):
@@ -830,11 +837,16 @@ btn.addEventListener('click',async()=>{{btn.disabled=true;btn.textContent='处�
             return get_report_payload(sdb, task, user)
 
     @app.get("/api/check/{task_id}/report/download")
-    def check_task_report_download(task_id: str, request: Request, format: str = "html", user: User = Depends(get_current_user)):
+    def check_task_report_download(
+        task_id: str,
+        request: Request,
+        format: str = "html",
+        user: User = Depends(get_current_user),
+    ):
         s = _st(request)
         fmt = (format or "html").strip().lower()
-        if fmt not in ("html", "json", "md", "pdf"):
-            raise bad_request("format 仅支持 html / json / md / pdf", "invalid_format")
+        if fmt not in ("html", "json", "md", "pdf", "docx"):
+            raise bad_request("format 仅支持 html / json / md / pdf / docx", "invalid_format")
         with s.db.session() as sdb:
             task, _ = get_task_for_user(sdb, task_id, user)
             payload = get_report_payload(sdb, task, user)
@@ -861,6 +873,9 @@ btn.addEventListener('click',async()=>{{btn.disabled=true;btn.textContent='处�
         elif fmt == "pdf":
             content = render_check_pdf(tdict, full)
             media = "application/pdf"
+        elif fmt == "docx":
+            content = render_check_docx(tdict, full)
+            media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         else:
             content = json.dumps({"report": full, "task": tdict, "exportedAt": iso(utcnow())}, ensure_ascii=False, indent=2).encode("utf-8")
             media = "application/json; charset=utf-8"

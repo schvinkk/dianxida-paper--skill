@@ -80,9 +80,13 @@ def test_cli_check_multi_engine_reports(tmp_path: Path):
     assert any(n.endswith(".html") for n in files)
     assert any(n.endswith(".md") for n in files)
     assert any(n.endswith(".pdf") for n in files)
+    assert any(n.endswith(".docx") for n in files)
     assert any(n.endswith(".json") for n in files)
     pdf = next(p for p in out_dir.iterdir() if p.suffix == ".pdf")
     assert pdf.read_bytes().startswith(b"%PDF")
+    docx_report = next(p for p in out_dir.iterdir() if p.suffix == ".docx" and "报告" in p.name)
+    assert docx_report.read_bytes()[:2] == b"PK"
+    assert any("论文检测报告" in p.text for p in Document(str(docx_report)).paragraphs)
     data = json.loads(next(p for p in out_dir.iterdir() if p.suffix == ".json").read_text(encoding="utf-8"))
     assert data["kind"] == "check" and data["checkTypes"] == ["paperpass", "private", "aigc"]
     assert data["private"]["status"] == "ok" and data["private"]["similarity"] > 20
@@ -215,10 +219,13 @@ def test_cli_profile_parse_and_report_render(tmp_path: Path):
     assert r.returncode == 0, r.stderr
     html = tmp_path / "re.html"
     pdf = tmp_path / "re.pdf"
-    r = _run("report", "--result", str(result_json), "--html", str(html), "--pdf", str(pdf))
+    docx_out = tmp_path / "re.docx"
+    r = _run("report", "--result", str(result_json), "--html", str(html), "--pdf", str(pdf), "--docx", str(docx_out))
     assert r.returncode == 0, r.stderr
     assert "AIGC" in html.read_text(encoding="utf-8")
     assert pdf.read_bytes().startswith(b"%PDF")
+    assert docx_out.read_bytes()[:2] == b"PK"
+    assert "论文检测报告" in "\n".join(p.text for p in Document(str(docx_out)).paragraphs)
 
 
 @pytest.mark.parametrize("bad", ["missing.txt"])

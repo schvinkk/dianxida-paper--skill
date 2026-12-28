@@ -164,7 +164,7 @@ export async function renderPrivacy(app) {
             <a class="alert-row" href="#/records" style="color:inherit">${icon('fileCheck')}<div style="flex:1"><b style="font-size:13px">我的检测记录</b></div>${icon('chevronRight')}</a>
             <a class="alert-row" href="#/home" style="color:inherit">${icon('home')}<div style="flex:1"><b style="font-size:13px">返回检测工作台</b></div>${icon('chevronRight')}</a>
           </div>
-          <div class="tiny mt-12">支付网关：${state.paymentGateway === 'mock' ? '演示支付模式（Mock）' : esc(state.paymentGateway || '—')} · 服务版本 ${esc(state.health?.version || '1.0.0')}</div>
+          <div class="tiny mt-12">支付网关：${state.paymentGateway === 'mock' ? '演示支付模式（Mock）' : esc(state.paymentGateway || '—')} · 服务版本 ${esc(state.health?.version || '1.1.0')}</div>
         </section>
       </aside>
     </div>

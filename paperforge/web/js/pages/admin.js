@@ -61,7 +61,7 @@ export async function renderAdmin(app) {
         <div class="row-wrap mt-8" style="gap:6px">
           <span class="tag ${state.paymentGateway === 'mock' ? 'tag-amber' : 'tag-blue'}">支付网关：${esc(state.paymentGateway || '—')}</span>
           <span class="tag ${state.health?.database === 'ok' ? 'tag-teal' : 'tag-danger'}">数据库：${esc(state.health?.database || '—')}</span>
-          <span class="tag tag-blue">版本 ${esc(state.health?.version || '1.0.0')}</span>
+          <span class="tag tag-blue">版本 ${esc(state.health?.version || '1.1.0')}</span>
         </div>
       </div>
       <button class="btn btn-ghost btn-sm" id="adm-refresh">${icon('refresh')}刷新当前页</button>

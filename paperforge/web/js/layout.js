@@ -40,7 +40,7 @@ export function sidebarHtml(active) {
     ${groups}
     <div class="sidebar-footer">
       <div class="side-trust">${icon('shield')}原始上传文件仅内存解析，不落盘</div>
-      <div>v${esc(state.health?.version || '1.0.0')} · ${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</div>
+      <div>v${esc(state.health?.version || '1.1.0')} · ${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</div>
       <a href="/api/docs" target="_blank" rel="noopener">OpenAPI 接口文档 ↗</a>
     </div>`;
 }

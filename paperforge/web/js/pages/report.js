@@ -115,6 +115,15 @@ function aigcComponent(comp) {
   const signals = Array.isArray(comp.signals) ? comp.signals : [];
   const high = Array.isArray(comp.highRiskParagraphs) ? comp.highRiskParagraphs : [];
   const suggestions = Array.isArray(comp.suggestions) ? comp.suggestions : [];
+  const m = comp.metrics && typeof comp.metrics === 'object' ? comp.metrics : {};
+  const featureChips = [
+    m.engineVersion ? `引擎 ${m.engineVersion}` : '',
+    m.avgSentenceLength != null ? `平均句长 ${m.avgSentenceLength} 字` : '',
+    m.burstiness != null ? `Burstiness ${m.burstiness}` : '',
+    m.lexicalDiversity != null ? `词汇丰富度 ${m.lexicalDiversity}` : '',
+    m.connectorCount != null ? `过渡词 ${m.connectorCount} 处` : '',
+    m.evidenceHits != null ? `证据点 ${m.evidenceHits} 处` : '',
+  ].filter(Boolean);
   return `<section class="component-card">
     <div class="component-head">
       <div><h3>AIGC 预检</h3><div class="component-bits"><span class="tag tag-violet">${esc(comp.providerLabel || comp.provider || '本地启发式')}</span>${comp.fallback ? '<span class="tag tag-amber">已回退本地启发式</span>' : ''}</div></div>
@@ -122,6 +131,7 @@ function aigcComponent(comp) {
     </div>
     ${comp.summary ? `<p class="component-note">${esc(comp.summary)}</p>` : ''}
     ${comp.warning ? `<div class="banner banner-warn mb-12">${icon('alert')}<div>${esc(comp.warning)}</div></div>` : ''}
+    ${featureChips.length ? `<div class="component-bits mb-12">${featureChips.map((c) => `<span class="meta-chip">${esc(c)}</span>`).join('')}</div>` : ''}
     ${signals.length ? `<div class="subhead">可解释信号</div>
       <div class="table-wrap"><table class="table"><thead><tr><th>信号</th><th>方向</th><th>分值</th><th>说明</th></tr></thead>
       <tbody>${signals.map((s) => `<tr><td>${esc(s.label || s.key || '—')}</td><td>${s.impact === 'up' ? '<span class="badge badge-warn">可能升高</span>' : '<span class="badge badge-ok">可能降低</span>'}</td><td>${esc(s.score ?? '—')}</td><td class="muted">${esc(s.description || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -314,6 +324,7 @@ export async function renderReport(app, taskId) {
       toolbar = `<button class="btn btn-ghost btn-sm" data-dl="html">${icon('download')}HTML</button>
         <button class="btn btn-ghost btn-sm" data-dl="md">${icon('download')}Markdown</button>
         <button class="btn btn-ghost btn-sm" data-dl="pdf">${icon('download')}PDF</button>
+        <button class="btn btn-ghost btn-sm" data-dl="docx">${icon('download')}Word</button>
         <button class="btn btn-ghost btn-sm" data-dl="json">${icon('download')}JSON</button>`;
     } else if ((status === 'failed' || status === 'expired') && summary && Object.keys(summary).length) {
       body = `<div class="metric-grid">${payload.kind === 'library_batch'

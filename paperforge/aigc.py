@@ -44,6 +44,13 @@ _FIRST_PERSON_RE = re.compile(r"我们|本人|笔者|本实验|本次实验|实�
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 _SENT_SPLIT_RE = re.compile(r"[。！？!?；;]+\s*|\n+")
 _AI_PHRASE_RE = re.compile(r"不仅.{0,40}而且|一方面.{0,70}另一方面|首先.{0,60}其次|综上所述|由此可见|随着.{0,24}的发展")
+_CONNECTOR_RE = re.compile(
+    r"首先|其次|再次|最后|此外|同时|然而|因此|综上|总而言之|由此可见|值得注意的是|"
+    r"一方面|另一方面|不仅|而且|更是|另外|总之|换言之|由此可见|基于此"
+)
+_FIGURE_TABLE_RE = re.compile(r"(?:表|图|table|figure)\s*\d+(?:[-.]\d+)?", re.I)
+_CITATION_MARK_RE = re.compile(r"(?:\[\d+(?:\s*[-,，]\s*\d+)*\]|［\d+］|[（(][^（）()]{0,28}(?:19|20)\d{2}[a-z]?[^（）()]{0,12}[）)]|doi\s*[:：]?\s*10\.\d{4,9}/\S+|https?://\S+)", re.I)
+AIGC_ENGINE_VERSION = "aigc-heuristic-2.0"
 
 
 def _sentences(text: str) -> list[str]:
@@ -69,26 +76,35 @@ def _paragraph_analysis(p: str) -> dict:
     evidence = len(_EVIDENCE_RE.findall(p))
     first_person = len(_FIRST_PERSON_RE.findall(p))
     ai_phrases = len(_AI_PHRASE_RE.findall(p))
+    connectors = len(_CONNECTOR_RE.findall(p))
     lengths = [len(re.sub(r"\s", "", s)) for s in sentences]
     avg_len = sum(lengths) / len(lengths)
     if len(lengths) >= 2:
         mean = avg_len
         std = math.sqrt(sum((x - mean) ** 2 for x in lengths) / len(lengths))
         cv = std / mean if mean else 1.0
+        burstiness = (std - mean) / (std + mean) if (std + mean) else 0.0
     else:
         cv = 0.45
+        burstiness = 0.0
     score = 15.0
     reasons: list[str] = []
     suggestions: list[str] = []
     if template_hits >= 2:
         score += min(34, template_hits * 4.2)
         reasons.append("模板化表达：" + "、".join(template_labels[:4]))
+    if connectors >= 4:
+        score += min(8, connectors * 1.2)
+        reasons.append(f"连接/过渡词偏密（{connectors} 处），行文偏套路化")
     if ai_phrases >= 2:
         score += min(14, ai_phrases * 3.0)
         reasons.append(f"出现 {ai_phrases} 处工整对举/连接套式")
     if len(lengths) >= 4 and cv < 0.28:
         score += 12
         reasons.append("句长分布过于均匀，节奏缺少变化")
+    if len(lengths) >= 4 and burstiness < -0.12:
+        score += 4
+        reasons.append("句长突发性偏低，长短句缺乏自然起伏")
     if avg_len > 42:
         score += 8
         reasons.append("平均句偏长且结构复杂")
@@ -109,9 +125,23 @@ def _paragraph_analysis(p: str) -> dict:
         suggestions.append("调整长短句搭配，避免每句长度接近")
     if ai_phrases:
         suggestions.append("拆开过于工整的并列/对举句，用自然逻辑过渡")
+    if connectors >= 4:
+        suggestions.append("减少“首先/其次/此外/因此”等高频过渡词，让论证关系由事实本身衔接")
     if not suggestions:
         suggestions.append("可加入本研究的具体观察或限定条件，增强个性化论证")
-    return {"score": score, "reasons": reasons[:4], "suggestions": suggestions[:3]}
+    return {
+        "score": score,
+        "reasons": reasons[:5],
+        "suggestions": suggestions[:4],
+        "features": {
+            "sentenceCount": len(sentences),
+            "avgSentenceLength": round(avg_len, 1),
+            "sentenceLengthCV": round(cv, 3),
+            "burstiness": round(burstiness, 3),
+            "connectorCount": connectors,
+            "evidenceCount": evidence,
+        },
+    }
 
 
 def _band(score: float) -> tuple[str, str]:
@@ -141,14 +171,35 @@ def detect_heuristic(text: str) -> dict:
     enumeration_hits = len(re.findall(r"(?:第[一二三四五六七八九十][，,、]?|（\d+）|\d+[\.、])\s*[^\n]{4,40}(?:[；;。])", text))
     dash_hits = len(re.findall(r"——", text))
     colon_list_hits = len(re.findall(r"[：:]\s*[^。\n]{2,20}[；;][^。\n]{2,20}", text))
+    connector_hits = _CONNECTOR_RE.findall(text)
+    connector_count = len(connector_hits)
+    connector_density = connector_count / max(1, word_count) * 100.0
+    figure_table_hits = len(_FIGURE_TABLE_RE.findall(text))
+    citation_marker_hits = len(_CITATION_MARK_RE.findall(text))
 
     lengths = [len(re.sub(r"\s", "", s)) for s in sentences] or [0]
     avg_len = sum(lengths) / len(lengths)
     if len(lengths) >= 2:
         std = math.sqrt(sum((x - avg_len) ** 2 for x in lengths) / len(lengths))
         cv = std / avg_len if avg_len else 1.0
+        burstiness = (std - avg_len) / (std + avg_len) if (std + avg_len) else 0.0
     else:
         cv = 0.5
+        burstiness = 0.0
+    long_sentence_ratio = (sum(1 for n in lengths if n > 55) / len(lengths)) if sentences else 0.0
+
+    # 语义单调/重复度代理：连续字符二元组（bigram）去重比例；样本过短时置空避免误判
+    zh_chars = "".join(ch for ch in norm if "\u4e00" <= ch <= "\u9fff")
+    bigrams = [zh_chars[i:i + 2] for i in range(len(zh_chars) - 1)] if len(zh_chars) >= 60 else []
+    lexical_diversity = (len(set(bigrams)) / len(bigrams)) if len(bigrams) >= 30 else None
+
+    # 段落长度均匀度
+    para_lengths = [len(re.sub(r"\s", "", p)) for p in paragraphs if len(re.sub(r"\s", "", p)) >= 20]
+    paragraph_length_cv: float | None = None
+    if len(para_lengths) >= 4:
+        p_mean = sum(para_lengths) / len(para_lengths)
+        p_std = math.sqrt(sum((x - p_mean) ** 2 for x in para_lengths) / len(para_lengths))
+        paragraph_length_cv = p_std / p_mean if p_mean else 0.0
 
     # 段落开头重复度
     openings = [re.sub(r"\s", "", p)[:4] for p in paragraphs if len(re.sub(r"\s", "", p)) >= 8]
@@ -167,7 +218,17 @@ def detect_heuristic(text: str) -> dict:
     evidence_density_per_100 = evidence_hits / max(1, word_count) * 100
     paragraph_density = para_count / max(1, word_count / 1000)
 
-    template_score = min(32.0, template_hits * 2.4)
+    # 2.0 新增可解释特征：均做保守封顶，避免单一特征主导结果
+    burstiness_score = min(4.0, max(0.0, (-0.08 - burstiness) * 16.0)) if len(sentences) >= 4 else 0.0
+    lexical_score = min(4.0, max(0.0, (0.78 - lexical_diversity) * 20.0)) if lexical_diversity is not None else 0.0
+    connector_score = min(6.0, connector_count * 0.9) if word_count >= 80 else min(3.0, connector_count * 0.6)
+    paragraph_uniformity_score = (
+        min(4.0, max(0.0, (0.30 - paragraph_length_cv) * 20.0)) if paragraph_length_cv is not None else 0.0
+    )
+    # 引用 / 图表 / DOI 等“可核验痕迹”作为降分证据（不代表内容质量本身）
+    verifiable_relief = min(6.0, citation_marker_hits * 0.6 + figure_table_hits * 1.2)
+
+    template_score = min(32.0, template_hits * 2.0)
     lexicon_score = min(12.0, lexicon_hits * 2.0)
     uniformity_score = max(0.0, min(15.0, (0.42 - cv) * 42.0)) if len(sentences) >= 4 else 0.0
     symmetry_score = min(9.0, symmetric_ratio * 11.0) if len(sentences) >= 4 else 0.0
@@ -186,11 +247,16 @@ def detect_heuristic(text: str) -> dict:
         + template_score
         + lexicon_score
         + uniformity_score
+        + burstiness_score
+        + lexical_score
+        + connector_score
+        + paragraph_uniformity_score
         + symmetry_score
         + opening_score
         + enum_score
         + pattern_score
         - evidence_relief
+        - verifiable_relief
     )
     if avg_len > 48:
         raw += 4
@@ -210,11 +276,47 @@ def detect_heuristic(text: str) -> dict:
             "description": f"命中 {template_hits} 处" + ("：" + "、".join(template_labels[:5]) if template_labels else ""),
         },
         {
+            "key": "connector_density",
+            "label": "过渡词/连接词密度",
+            "score": round(connector_score, 1),
+            "impact": "up",
+            "description": f"命中 {connector_count} 处（每百字 {connector_density:.1f} 处）；过多会显得套路化",
+        },
+        {
             "key": "sentence_uniformity",
             "label": "句长均匀度",
             "score": round(uniformity_score, 1),
             "impact": "up",
             "description": f"平均句长 {avg_len:.1f} 字，变异系数 {cv:.2f}（越低越均匀）",
+        },
+        {
+            "key": "burstiness",
+            "label": "句长节奏（Burstiness）",
+            "score": round(burstiness_score, 1),
+            "impact": "up",
+            "description": f"burstiness={burstiness:.2f}（越接近负值越机械；参考 GPTZero 等开源启发式）",
+        },
+        {
+            "key": "lexical_diversity",
+            "label": "词汇丰富度",
+            "score": round(lexical_score, 1),
+            "impact": "up" if lexical_score > 0 else "down",
+            "description": (
+                f"汉字 bigram 去重率 {lexical_diversity:.2f}（越高越丰富）"
+                if lexical_diversity is not None
+                else "文本过短，样本不足，本项不参与评分"
+            ),
+        },
+        {
+            "key": "paragraph_uniformity",
+            "label": "段落长度均匀度",
+            "score": round(paragraph_uniformity_score, 1),
+            "impact": "up",
+            "description": (
+                f"段落长度变异系数 {paragraph_length_cv:.2f}（越低越像统一模板生成）"
+                if paragraph_length_cv is not None
+                else "段落数量不足，本项不参与评分"
+            ),
         },
         {
             "key": "parallelism",
@@ -226,9 +328,12 @@ def detect_heuristic(text: str) -> dict:
         {
             "key": "evidence",
             "label": "具体证据密度",
-            "score": round(evidence_relief, 1),
+            "score": round(evidence_relief + verifiable_relief, 1),
             "impact": "down",
-            "description": f"数据/年份/引用命中 {evidence_hits} 处，第一人称研究表述 {first_person_hits} 处（越多越降分）",
+            "description": (
+                f"数据/年份/引用命中 {evidence_hits} 处，第一人称研究表述 {first_person_hits} 处，"
+                f"图表引用 {figure_table_hits} 处，参考文献/DOI/URL 标注 {citation_marker_hits} 处（越多越降分）"
+            ),
         },
         {
             "key": "opening_variety",
@@ -269,14 +374,18 @@ def detect_heuristic(text: str) -> dict:
     high_paragraphs = paragraph_results[:5]
 
     suggestions = []
-    if template_score >= 10:
-        suggestions.append("减少“首先/其次/最后、综上所述、由此可见”等模板化连接词，改用事实与论证关系自然衔接。")
-    if uniformity_score >= 6:
-        suggestions.append("调整句长节奏，避免连续使用结构相近的长句。")
-    if evidence_relief < 8:
-        suggestions.append("补充本研究的具体实验条件、数据、样本量或文献引用，让论证更有据可查。")
-    if any(s.get("impact") == "up" and s["score"] >= 5 for s in signals[2:3]):
+    if template_score >= 8 or connector_score >= 4:
+        suggestions.append("减少“首先/其次/最后、综上所述、由此可见、此外/因此”等模板化连接词，改用事实与论证关系自然衔接。")
+    if uniformity_score >= 6 or burstiness_score >= 2.5:
+        suggestions.append("调整句长节奏，穿插短句与长句，避免连续使用结构相近的长句。")
+    if evidence_relief + verifiable_relief < 8:
+        suggestions.append("补充本研究的具体实验条件、数据、样本量、图表编号或文献引用，让论证更有据可查。")
+    if any(s.get("impact") == "up" and s["score"] >= 5 for s in signals[6:7]):
         suggestions.append("把“一方面……另一方面”“不仅……更是”等工整对举改为直接陈述。")
+    if lexical_score >= 2.0:
+        suggestions.append("替换重复出现的抽象词与套话，用更具体的对象、动作和结果组织句子。")
+    if paragraph_uniformity_score >= 2.0:
+        suggestions.append("按论证需要调整段落长短，避免每段字数与结构过于接近。")
     if not suggestions:
         suggestions.append("整体表达较自然，可继续核对论证细节和引用规范。")
 
@@ -290,6 +399,7 @@ def detect_heuristic(text: str) -> dict:
     return {
         "provider": "local_heuristic",
         "providerLabel": "本地可解释启发式预检",
+        "engineVersion": AIGC_ENGINE_VERSION,
         "score": score,
         "band": band,
         "bandLabel": band_label,
@@ -298,11 +408,20 @@ def detect_heuristic(text: str) -> dict:
         "highRiskParagraphs": high_paragraphs,
         "highRiskParagraphCount": len(paragraph_results),
         "metrics": {
+            "engineVersion": AIGC_ENGINE_VERSION,
             "wordCount": word_count,
             "paragraphCount": para_count,
             "sentenceCount": len(sentences),
             "avgSentenceLength": round(avg_len, 1),
             "sentenceLengthCV": round(cv, 3),
+            "burstiness": round(burstiness, 3),
+            "longSentenceRatio": round(long_sentence_ratio, 3),
+            "lexicalDiversity": round(lexical_diversity, 3) if lexical_diversity is not None else None,
+            "paragraphLengthCV": round(paragraph_length_cv, 3) if paragraph_length_cv is not None else None,
+            "connectorCount": connector_count,
+            "connectorDensityPer100": round(connector_density, 2),
+            "figureTableRefs": figure_table_hits,
+            "citationMarkers": citation_marker_hits,
             "templateHits": template_hits,
             "evidenceHits": evidence_hits,
             "templateLabels": template_labels[:8],

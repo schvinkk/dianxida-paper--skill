@@ -1,4 +1,4 @@
-"""检测报告生成：摘要、HTML / Markdown / PDF 导出（全部离线，自包含样式）。
+"""检测报告生成：摘要、HTML / Markdown / PDF / Word 导出（全部离线，自包含样式）。
 
 隐私说明：报告中仅包含命中片段摘录与指标摘要，不包含用户论文全文。
 """
@@ -749,4 +749,406 @@ def render_check_pdf(task: dict, full: dict) -> bytes:
     for d in list(dict.fromkeys(STANDARD_DISCLAIMERS + list(full.get("disclaimers") or []))):
         story.append(P(f"• {d}", "small"))
     doc.build(story)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Word (.docx) 报告：可编辑、可打印，适合学生存档与教师归档
+# ---------------------------------------------------------------------------
+def _docx_set_style_font(style, name: str = "Microsoft YaHei", size: float | None = None, bold: bool | None = None, color: str | None = None) -> None:
+    from docx.oxml.ns import qn
+    from docx.shared import Pt, RGBColor
+
+    style.font.name = name
+    rpr = style.element.get_or_add_rPr()
+    rfonts = rpr.find(qn("w:rFonts"))
+    if rfonts is None:
+        rfonts = rpr.makeelement(qn("w:rFonts"), {})
+        rpr.append(rfonts)
+    rfonts.set(qn("w:ascii"), name)
+    rfonts.set(qn("w:hAnsi"), name)
+    rfonts.set(qn("w:eastAsia"), name)
+    if size is not None:
+        style.font.size = Pt(size)
+    if bold is not None:
+        style.font.bold = bold
+    if color:
+        style.font.color.rgb = RGBColor.from_string(color)
+
+
+def _docx_add_field(paragraph, instr: str) -> None:
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    run = paragraph.add_run()
+    fld_begin = OxmlElement("w:fldChar")
+    fld_begin.set(qn("w:fldCharType"), "begin")
+    instr_el = OxmlElement("w:instrText")
+    instr_el.set(qn("xml:space"), "preserve")
+    instr_el.text = f" {instr} "
+    fld_end = OxmlElement("w:fldChar")
+    fld_end.set(qn("w:fldCharType"), "end")
+    run._r.append(fld_begin)
+    run._r.append(instr_el)
+    run._r.append(fld_end)
+
+
+def _docx_add_kv_table(doc, rows: list[tuple[str, str, str]], widths: tuple[float, float, float] | None = None):
+    from docx.shared import Cm
+
+    table = doc.add_table(rows=1, cols=3)
+    table.style = "Table Grid"
+    table.autofit = False
+    headers = ("指标", "数值", "说明")
+    hdr = table.rows[0].cells
+    for idx, text in enumerate(headers):
+        hdr[idx].text = ""
+        run = hdr[idx].paragraphs[0].add_run(text)
+        run.bold = True
+        run.font.size = None
+    for row in rows:
+        cells = table.add_row().cells
+        for idx, text in enumerate(row):
+            cells[idx].text = str(text or "")
+    if widths:
+        for row in table.rows:
+            for idx, w in enumerate(widths):
+                row.cells[idx].width = Cm(w)
+    return table
+
+
+def _docx_add_heading(doc, text: str, level: int = 1):
+    p = doc.add_heading(text, level=level)
+    return p
+
+
+def _docx_add_fragment(doc, idx: int, frag: dict) -> None:
+    from docx.enum.text import WD_COLOR_INDEX
+    from docx.shared import RGBColor
+
+    title = str(frag.get("sourceTitle") or frag.get("fromDocTitle") or frag.get("title") or "命中片段")
+    meta_parts = []
+    if frag.get("matchedChars") not in (None, ""):
+        meta_parts.append(f"命中约 {frag.get('matchedChars')} 字")
+    if frag.get("similarity") not in (None, ""):
+        meta_parts.append(f"相似度 {frag.get('similarity')}%")
+    p = doc.add_paragraph()
+    r0 = p.add_run(f"#{idx} {title}")
+    r0.bold = True
+    if meta_parts:
+        rm = p.add_run("　" + " · ".join(meta_parts))
+        rm.font.size = None
+        rm.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+    excerpt = str(frag.get("excerpt") or "")
+    try:
+        start = max(0, min(len(excerpt), int(frag.get("matchStart"))))
+        end = max(start, min(len(excerpt), int(frag.get("matchEnd"))))
+    except (TypeError, ValueError):
+        start, end = 0, 0
+    body = doc.add_paragraph()
+    if end > start:
+        body.add_run(excerpt[:start])
+        hit = body.add_run(excerpt[start:end])
+        hit.bold = True
+        hit.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        hit.font.color.rgb = RGBColor(0x92, 0x40, 0x0E)
+        body.add_run(excerpt[end:])
+    else:
+        body.add_run(excerpt)
+
+
+def _docx_add_component(doc, label: str, comp: dict) -> None:
+    from docx.shared import RGBColor
+
+    _docx_add_heading(doc, label, level=2)
+    status = comp.get("status")
+    if status in ("failed", "error"):
+        p = doc.add_paragraph()
+        run = p.add_run(f"未完成：{comp.get('error') or '上游服务不可用'}（如已支付，对应费用按失败项自动退回）")
+        run.font.color.rgb = RGBColor(0xB4, 0x23, 0x18)
+        return
+    sim = comp.get("similarity")
+    bits = []
+    if sim is not None:
+        bits.append(f"相似度 {sim}%")
+    for key in ("providerModeLabel", "citationRate"):
+        if comp.get(key) not in (None, ""):
+            bits.append(f"{'引用率 ' if key == 'citationRate' else ''}{comp.get(key)}{'%' if key == 'citationRate' else ''}")
+    if comp.get("recordCount") is not None and "academic" in str(comp.get("provider", "")):
+        bits.append(f"比对记录 {comp.get('recordCount')} 条（仅题录与摘要）")
+    if comp.get("libraryDocCount") is not None:
+        bits.append(f"库内文档 {comp.get('libraryDocCount')} 篇")
+    if bits:
+        p = doc.add_paragraph()
+        p.add_run("　".join(bits)).bold = True
+    if comp.get("note"):
+        doc.add_paragraph(str(comp.get("note")))
+
+    sources = comp.get("sources") or []
+    if sources:
+        _docx_add_heading(doc, f"来源列表（{len(sources)}）", level=3)
+        table = doc.add_table(rows=1, cols=4)
+        table.style = "Table Grid"
+        for idx, text in enumerate(("来源", "类型", "相似度", "命中字数")):
+            cell = table.rows[0].cells[idx]
+            cell.text = ""
+            run = cell.paragraphs[0].add_run(text)
+            run.bold = True
+        for src in sources[:30]:
+            cells = table.add_row().cells
+            cells[0].text = str(src.get("title") or "未命名来源")
+            cells[1].text = str(src.get("sourceType") or "—")
+            cells[2].text = f"{src.get('similarity')}%" if src.get("similarity") is not None else "—"
+            cells[3].text = str(src.get("matchedChars") if src.get("matchedChars") is not None else "—")
+        if len(sources) > 30:
+            doc.add_paragraph(f"仅展示前 30 条来源，完整列表见 JSON 导出或 Web 报告。")
+
+    fragments = comp.get("fragments") or []
+    _docx_add_heading(doc, f"命中片段（{len(fragments)}）", level=3)
+    if not fragments:
+        doc.add_paragraph("未发现达到阈值的命中片段。")
+    else:
+        for idx, frag in enumerate(fragments[:25], start=1):
+            if isinstance(frag, dict):
+                _docx_add_fragment(doc, idx, frag)
+        if len(fragments) > 25:
+            doc.add_paragraph(f"仅展示前 25 条命中片段，完整片段见 JSON 导出或 Web 报告。")
+    if comp.get("disclaimer"):
+        p = doc.add_paragraph()
+        run = p.add_run(str(comp.get("disclaimer")))
+        run.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+
+
+def _docx_add_aigc(doc, aigc: dict) -> None:
+    from docx.shared import RGBColor
+
+    _docx_add_heading(doc, COMPONENT_LABELS["aigc"], level=2)
+    if aigc.get("status") in ("failed", "error"):
+        p = doc.add_paragraph()
+        run = p.add_run(f"未完成：{aigc.get('error') or '服务异常'}")
+        run.font.color.rgb = RGBColor(0xB4, 0x23, 0x18)
+        return
+    p = doc.add_paragraph()
+    p.add_run(f"疑似度：{aigc.get('score', 0)} / 100（{aigc.get('bandLabel', '')}）").bold = True
+    doc.add_paragraph(f"检测来源：{aigc.get('providerLabel') or aigc.get('provider') or '本地启发式'}" + ("（外部服务不可用，已回退本地）" if aigc.get("fallback") else ""))
+    if aigc.get("summary"):
+        doc.add_paragraph(str(aigc.get("summary")))
+    signals = aigc.get("signals") or []
+    if signals:
+        _docx_add_heading(doc, "可解释信号", level=3)
+        table = doc.add_table(rows=1, cols=4)
+        table.style = "Table Grid"
+        for idx, text in enumerate(("信号", "方向", "分值", "说明")):
+            cell = table.rows[0].cells[idx]
+            cell.text = ""
+            cell.paragraphs[0].add_run(text).bold = True
+        for sig in signals[:12]:
+            if not isinstance(sig, dict):
+                continue
+            cells = table.add_row().cells
+            cells[0].text = str(sig.get("label") or sig.get("key") or "—")
+            cells[1].text = "可能升高" if sig.get("impact") == "up" else "可能降低"
+            cells[2].text = str(sig.get("score") if sig.get("score") is not None else "—")
+            cells[3].text = str(sig.get("description") or "")
+    paragraphs = aigc.get("highRiskParagraphs") or []
+    if paragraphs:
+        _docx_add_heading(doc, "建议重点复核的段落", level=3)
+        for idx, para in enumerate(paragraphs[:8], start=1):
+            if not isinstance(para, dict):
+                continue
+            p = doc.add_paragraph()
+            p.add_run(f"#{idx} 段落疑似度 {para.get('score', '-')}（{para.get('risk', '')}）").bold = True
+            doc.add_paragraph(str(para.get("excerpt") or ""))
+            reasons = [str(r) for r in (para.get("reasons") or [])[:4]]
+            if reasons:
+                doc.add_paragraph("原因：" + "；".join(reasons))
+            suggestions = [str(s) for s in (para.get("suggestions") or [])[:3]]
+            if suggestions:
+                doc.add_paragraph("建议：" + "；".join(suggestions))
+    suggestions = aigc.get("suggestions") or []
+    if suggestions:
+        _docx_add_heading(doc, "辅助改写建议", level=3)
+        for s in suggestions[:8]:
+            doc.add_paragraph(str(s), style="List Bullet")
+    p = doc.add_paragraph()
+    run = p.add_run("AIGC 预检为写作风格自检参考，不构成任何第三方检测结论，也不承诺降低任何平台的 AIGC 检测比例。")
+    run.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+
+
+def _docx_add_batch(doc, task: dict, full: dict, summary: dict) -> None:
+    from docx.shared import RGBColor
+
+    _docx_add_heading(doc, "一、指标摘要", level=1)
+    _docx_add_kv_table(
+        doc,
+        [
+            ("模式", "横向互查" if full.get("mode") == "horizontal" else "纵向查重", "自建库批量互查"),
+            ("最高相似度", f"{summary.get('maxSimilarity', 0)}%", str(summary.get("overallLabel") or "")),
+            ("文档数量", str(summary.get("documentCount", 0)), "本次参与比对的文档数"),
+        ],
+        widths=(3.6, 4.6, 8.2),
+    )
+    _docx_add_heading(doc, "二、互查详情", level=1)
+    if full.get("mode") == "horizontal":
+        res = full.get("result") or {}
+        by_doc = res.get("byDoc") or []
+        _docx_add_heading(doc, f"逐篇结果（{len(by_doc)}）", level=2)
+        table = doc.add_table(rows=1, cols=4)
+        table.style = "Table Grid"
+        for idx, text in enumerate(("文档", "最高相似度", "平均相似度", "最高匹配对象")):
+            cell = table.rows[0].cells[idx]
+            cell.text = ""
+            cell.paragraphs[0].add_run(text).bold = True
+        for d in by_doc[:80]:
+            cells = table.add_row().cells
+            cells[0].text = str(d.get("title") or "")
+            cells[1].text = f"{d.get('maxSimilarity', 0)}%"
+            cells[2].text = f"{d.get('averageSimilarity', 0)}%"
+            cells[3].text = str(d.get("topMatchTitle") or "—")
+        pairs = res.get("pairs") or []
+        _docx_add_heading(doc, f"相似文档对（{len(pairs)}）", level=2)
+        shown = 0
+        for pair in pairs[:20]:
+            if _num(pair.get("similarity")) == 0 and not pair.get("fragments"):
+                continue
+            shown += 1
+            _docx_add_heading(doc, f"{shown}. {pair.get('docATitle') or '文档 A'} ↔ {pair.get('docBTitle') or '文档 B'}（{pair.get('similarity', 0)}%）", level=3)
+            frags = pair.get("fragments") or []
+            if not frags:
+                doc.add_paragraph("未发现达到阈值的命中片段。")
+            for idx, frag in enumerate(frags[:10], start=1):
+                if isinstance(frag, dict):
+                    _docx_add_fragment(doc, idx, frag)
+        if not shown:
+            doc.add_paragraph("未发现达到阈值的两两相似片段。")
+    else:
+        docs = full.get("documents") or []
+        for idx, d in enumerate(docs[:50], start=1):
+            lib = d.get("library") or {}
+            _docx_add_heading(doc, f"{idx}. {d.get('title') or d.get('docId') or '未命名文档'}（相似度 {lib.get('similarity', 0)}%）", level=2)
+            if lib.get("note"):
+                doc.add_paragraph(str(lib.get("note")))
+            frags = lib.get("fragments") or []
+            if not frags:
+                doc.add_paragraph("未发现达到阈值的命中片段。")
+            for fidx, frag in enumerate(frags[:10], start=1):
+                if isinstance(frag, dict):
+                    _docx_add_fragment(doc, fidx, frag)
+        if len(docs) > 50:
+            doc.add_paragraph("仅展示前 50 篇文档，完整结果见 JSON 导出或 Web 报告。")
+
+
+def render_check_docx(task: dict, full: dict) -> bytes:
+    """生成可编辑的 Word (.docx) 检测报告；不依赖任何外部模板或字体文件。"""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt, RGBColor
+
+    doc = Document()
+    section = doc.sections[0]
+    section.top_margin = Cm(2.2)
+    section.bottom_margin = Cm(2.2)
+    section.left_margin = Cm(2.3)
+    section.right_margin = Cm(2.3)
+
+    # 页面字体与基础样式
+    for style_name in ("Normal", "Heading 1", "Heading 2", "Heading 3", "List Bullet"):
+        try:
+            st = doc.styles[style_name]
+        except KeyError:
+            continue
+        if style_name == "Normal":
+            _docx_set_style_font(st, size=10.5, color="1F2937")
+        elif style_name == "Heading 1":
+            _docx_set_style_font(st, size=15, bold=True, color="102A6B")
+        elif style_name == "Heading 2":
+            _docx_set_style_font(st, size=12.5, bold=True, color="102A6B")
+        elif style_name == "Heading 3":
+            _docx_set_style_font(st, size=11, bold=True, color="334155")
+        else:
+            _docx_set_style_font(st, size=10.5, color="1F2937")
+    paragraph_format = doc.styles["Normal"].paragraph_format
+    paragraph_format.line_spacing = 1.35
+    paragraph_format.space_after = Pt(4)
+
+    # 页脚：品牌 + 页码
+    footer = section.footer
+    fp = footer.paragraphs[0]
+    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    fr = fp.add_run(f"{BRAND} · 检测报告　第 ")
+    fr.font.size = Pt(8)
+    fr.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+    _docx_add_field(fp, "PAGE")
+    fr2 = fp.add_run(" 页 / 共 ")
+    fr2.font.size = Pt(8)
+    fr2.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+    _docx_add_field(fp, "NUMPAGES")
+    fr3 = fp.add_run(" 页")
+    fr3.font.size = Pt(8)
+    fr3.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+
+    kind = task.get("kind") or full.get("kind") or "check"
+    title = "论文检测报告" if kind == "check" else "自建库批量互查报告"
+    summary = summarize_result(kind, full)
+
+    # 封面标题区
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run(f"{BRAND} · {title}")
+    run.bold = True
+    run.font.size = Pt(20)
+    run.font.color.rgb = RGBColor(0x10, 0x2A, 0x6B)
+    p2 = doc.add_paragraph()
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    meta_bits = [f"任务编号：{task.get('id', '-')}", f"生成时间：{full.get('generatedAt') or '-'}"]
+    if kind == "check":
+        meta_bits.append(f"文件：{task.get('file_name_masked') or '-'}（{task.get('word_count', 0)} 字）")
+    run2 = p2.add_run("　|　".join(meta_bits))
+    run2.font.size = Pt(9)
+    run2.font.color.rgb = RGBColor(0x5B, 0x67, 0x80)
+    doc.add_paragraph()
+
+    if kind == "check":
+        _docx_add_heading(doc, "一、指标摘要", level=1)
+        rows: list[tuple[str, str, str]] = []
+        if summary.get("paperpassSimilarity") is not None:
+            rows.append(("PaperPass 公共库", f"{summary['paperpassSimilarity']}%", "上游公共库检测"))
+        if summary.get("academicSimilarity") is not None:
+            rows.append(("公开学术源", f"{summary['academicSimilarity']}%", "仅比对题录与摘要"))
+        if summary.get("privateSimilarity") is not None:
+            rows.append(("自建库互查", f"{summary['privateSimilarity']}%", "纵向库内比对"))
+        if summary.get("aigcScore") is not None:
+            rows.append(("AIGC 疑似度", f"{summary['aigcScore']} / 100", str(summary.get("aigcBandLabel") or "")))
+        max_sim = summary.get("maxSimilarity")
+        rows.append(("综合风险", str(summary.get("overallLabel")), f"最高文本相似度 {max_sim if max_sim is not None else '-'}%"))
+        _docx_add_kv_table(doc, rows, widths=(3.6, 4.6, 8.2))
+        refund = full.get("refund") or {}
+        if refund.get("amountCents"):
+            p_ref = doc.add_paragraph()
+            rr = p_ref.add_run(f"部分检测项未完成，已按失败项自动退款 ¥{refund.get('amountCents', 0) / 100:.2f}（{refund.get('reason') or ''}）。")
+            rr.font.color.rgb = RGBColor(0xB4, 0x53, 0x09)
+        _docx_add_heading(doc, "二、检测详情", level=1)
+        for key in ("paperpass", "academic", "private"):
+            comp = full.get(key) or {}
+            if not comp or comp.get("status") == "not_selected":
+                continue
+            _docx_add_component(doc, COMPONENT_LABELS[key], comp)
+        aigc = full.get("aigc") or {}
+        if aigc and aigc.get("status") != "not_selected":
+            _docx_add_aigc(doc, aigc)
+    else:
+        _docx_add_batch(doc, task, full, summary)
+    _docx_add_heading(doc, "三、声明与使用边界", level=1)
+    for d in list(dict.fromkeys(STANDARD_DISCLAIMERS + list(full.get("disclaimers") or []))):
+        doc.add_paragraph(str(d), style="List Bullet")
+
+    # 文档属性
+    doc.core_properties.title = f"{BRAND} · {title}"
+    doc.core_properties.author = BRAND
+    doc.core_properties.subject = "论文检测与自查参考报告"
+    doc.core_properties.comments = "本报告不包含论文全文，仅包含指标摘要与命中片段摘录。"
+
+    buf = BytesIO()
+    doc.save(buf)
     return buf.getvalue()

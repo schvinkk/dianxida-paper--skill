@@ -212,6 +212,15 @@ def test_full_check_flow_privacy_downloads_and_delete(bundles):
             r = await client.get(f"/api/check/{tid}/report/download?format=pdf", headers=h)
             assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
             assert r.content[:5] == b"%PDF-"
+            r = await client.get(f"/api/check/{tid}/report/download?format=docx", headers=h)
+            assert r.status_code == 200
+            assert "wordprocessingml.document" in r.headers["content-type"]
+            assert r.content[:2] == b"PK" and len(r.content) > 15000
+            assert f'filename="paperforge-report-{tid[:8]}.docx"' in r.headers["content-disposition"]
+            from docx import Document as _DocxDocument
+            _doc = _DocxDocument(io.BytesIO(r.content))
+            _doc_text = "\n".join(p.text for p in _doc.paragraphs)
+            assert "论文检测报告" in _doc_text and "18.5" in _doc_text and "PaperForge" in _doc_text
             r = await client.get(f"/api/check/{tid}/report/download?format=json", headers=h)
             assert r.status_code == 200
             js = r.json()

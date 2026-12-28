@@ -13,7 +13,7 @@ description: |
 ## 何时使用
 
 - **Word 论文排版**：按滇西应用技术大学（`dxat`）或其他学校规则（`generic` / 自定义 JSON）对 `.docx` 排版，输出排版文件与校验报告。
-- **查重与预检**：对 `.docx / .pdf / .txt / .md` 做 PaperPass 公共库、公开学术源、自建库、AIGC 多引擎检测，输出 HTML / Markdown / PDF / JSON 报告。
+- **查重与预检**：对 `.docx / .pdf / .txt / .md` 做 PaperPass 公共库、公开学术源、自建库、AIGC 多引擎检测，输出 HTML / Markdown / PDF / Word（.docx） / JSON 报告（AIGC 引擎为 `aigc-heuristic-2.0`，含 9 类可解释信号与扩展指标；上传做魔数/结构/压缩炸弹/XXE 防护）。
 - **自建库互查**：把多篇往届/班级论文作为库，纵向比对新论文，或同批次横向两两互查。
 - **辅助改写**：在不改变原意、保留数字与文献引用的前提下降低模板化表达，支持纯文本和 Word 段落级改写。
 - **平台化使用**：启动 Web 工作台/API，提供注册登录、上传检测、Mock/微信/支付宝/易支付、双维度报告、自建库、排版、投诉与后台管理。
@@ -69,13 +69,13 @@ paperforge check 论文.docx --types paperpass,academic,aigc \
 # 加入自建库纵向比对（目录递归载入多篇库文件）
 paperforge check 新论文.docx --types private,paperpass \
   --library-dir 往届论文库 --library-name "2026 届论文库" \
-  --html 报告.html --pdf 报告.pdf
+  --html 报告.html --pdf 报告.pdf --docx 报告.docx
 
 # 直接检测一段文本
 paperforge check --text "研究文本……" --types aigc --json-stdout
 
-# 将已保存的结果 JSON 重新渲染为三种格式
-paperforge report --result result.json --html 报告.html --md 报告.md --pdf 报告.pdf
+# 将已保存的结果 JSON 重新渲染为任意格式（--out-dir 会同时生成 HTML/MD/PDF/Word/JSON 与 _报告.docx）
+paperforge report --result result.json --html 报告.html --md 报告.md --pdf 报告.pdf --docx 报告.docx
 ```
 
 - `--types`：`paperpass`（公共库，CLI 默认离线 Mock，`--paperpass-live` 走真实上游，需配置 `PAPERFORGE_PAPERPASS_API_URL/TOKEN`，且售价不得低于 1.40 元/千字）、`academic`（OpenAlex / Crossref / Semantic Scholar 开放元数据预检）、`private`（自建库）、`aigc`（本地启发式 + 可选外部服务，`--no-external-aigc` 可禁用）。
@@ -88,7 +88,7 @@ paperforge report --result result.json --html 报告.html --md 报告.md --pdf �
 # 纵向：单篇新论文对比库内多篇（直接输出报告文件）
 paperforge library check --mode vertical 新论文.docx \
   --file 往届1.docx --file 往届2.pdf \
-  --json 互查结果.json --html 互查报告.html --pdf 互查报告.pdf
+  --json 互查结果.json --html 互查报告.html --pdf 互查报告.pdf --docx 互查报告.docx
 
 # 横向：同一批次多篇两两互查（至少 2 篇）
 paperforge library check --mode horizontal 批次/*.docx --json 横向结果.json
@@ -121,12 +121,12 @@ paperforge serve --host 0.0.0.0 --port 8000 --data-dir ./var
 - **Web 工作台页面**：`/#/`（上传与检测）、`/#/records`（我的记录/订单）、`/#/pay/{orderNo}`（支付）、`/#/report/{taskId}`（双维度报告与下载）、`/#/library` 与 `/#/library/{id}`（班级/自建库：文档、批次互查、成员、套餐、设置）、`/#/rewrite`（文本/Word 改写）、`/#/profile` 或排版页（规则预检与排版）、`/#/privacy`（隐私说明）、`/#/admin`（后台）。
 - **核心 API**（全部 JSON/FormData，鉴权使用 `Authorization: Bearer <token>`）：
   - 公共与认证：`GET /api/health`、`GET /api/pricing`、`GET /api/privacy`、`POST /api/auth/register`、`POST /api/auth/login`、`GET /api/auth/me`
-  - 查重支付闭环：`POST /api/check/upload` → `POST /api/check/{task_id}/pay` 或 `POST /api/orders/{order_no}/pay` → `POST /api/orders/{order_no}/mock-pay`（演示）或 `POST /api/payments/{provider}/notify` 第三方回调 → `GET /api/check/{task_id}/report` → `GET /api/check/{task_id}/report/download?format=html|md|pdf|json`
+  - 查重支付闭环：`POST /api/check/upload` → `POST /api/check/{task_id}/pay` 或 `POST /api/orders/{order_no}/pay`（`payMethod` 仅 `wechat` / `alipay`）→ `POST /api/orders/{order_no}/mock-pay`（演示）或 `POST /api/payments/{provider}/notify` 第三方回调 → `GET /api/check/{task_id}/report` → `GET /api/check/{task_id}/report/download?format=html|md|pdf|docx|json`
   - 自建库：`POST /api/libraries`、`POST /api/library/{id}/import`、`DELETE /api/library/{id}/documents/{doc_id}`、`POST /api/library/check`、`POST /api/library/{id}/package`、成员管理等完整接口
   - 改写/排版：`POST /api/rewrite`、`POST /api/rewrite/docx`、`POST /api/format`（生成/预检）、`GET /api/format/profiles`、`POST /api/format/profile/parse`
   - 后台：定价管理（低于限价 422）、上游配置（拒绝知网）、订单/退款、任务、自建库、规则、隐私开关/清理、投诉处理、审计日志
-- **JS SDK**：`sdk/paperforge-api.js`（UMD，浏览器 `window.PaperForge` 或 Node `require`），方法覆盖健康检查、价目、登录、上传检测、支付轮询、报告下载、自建库、改写、排版与后台；示例见 `sdk/README.md`。
-- 接口字段、错误码与完整路由表见 `docs/API.md`；部署、HTTPS、Nginx、备份恢复与上线安全清单见 `docs/DEPLOYMENT.md`。
+- **JS/TS SDK**：`sdk/paperforge-api.js` + `sdk/paperforge-api.d.ts`（UMD，浏览器 `window.PaperForge` 或 Node `require`，`npm test` 运行测试），方法覆盖健康检查、价目、登录、上传检测、支付轮询、报告下载（含 `docx`）、自建库、改写、排版与后台；示例见 `sdk/README.md`。
+- 接口字段、错误码与完整路由表见 `docs/API.md`；运行时 OpenAPI `/api/openapi.json` 与静态快照 `docs/openapi.json`；**网站接入**（Nginx、TypeScript 示例、支付回调、验收清单）见 `docs/INTEGRATION.md`；部署、HTTPS、备份恢复与上线安全清单见 `docs/DEPLOYMENT.md`。
 
 ## 排版铁律与参考资料
 

@@ -47,6 +47,9 @@ test('SDK 基础请求、认证头与错误映射', async () => {
 test('上传检测、轮询报告与下载报告', async () => {
   const { fn, calls } = makeMockFetch(async (call, idx) => {
     if (call.url.includes('/api/check/upload')) return { status: 201, json: { taskId: 'T1', orderNo: 'PF1', requiresPayment: true, quote: { totalCents: 300 } } };
+    if (call.url.includes('format=docx')) {
+      return { body: 'DOCXDATA', headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-disposition': "attachment; filename*=UTF-8''%E6%8A%A5%E5%91%8A.docx" } };
+    }
     if (call.url.includes('/api/check/T1/report/download')) {
       return { body: 'PDFDATA', headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''%E6%8A%A5%E5%91%8A.pdf" } };
     }
@@ -69,6 +72,10 @@ test('上传检测、轮询报告与下载报告', async () => {
   const dl = await client.downloadReport('T1', 'pdf');
   assert.equal(await dl.blob.text(), 'PDFDATA');
   assert.equal(dl.filename, '报告.pdf');
+  const dlDocx = await client.downloadReport('T1', 'docx');
+  assert.equal(await dlDocx.blob.text(), 'DOCXDATA');
+  assert.equal(dlDocx.filename, '报告.docx');
+  assert.ok(calls.some((c) => c.url.includes('format=docx')), '应支持 docx 报告下载');
 });
 
 test('Word 改写解析报告响应头与 multipart 字段', async () => {

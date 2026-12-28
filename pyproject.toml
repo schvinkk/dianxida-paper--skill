@@ -41,9 +41,9 @@ mysql = ["PyMySQL>=1.1"]
 paperforge = "paperforge.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/schvinkk/dianxida-paper--skill"
-Repository = "https://github.com/schvinkk/dianxida-paper--skill"
-Issues = "https://github.com/schvinkk/dianxida-paper--skill/issues"
+Homepage = "https://github.com/schvinkk/paperforge"
+Repository = "https://github.com/schvinkk/paperforge"
+Issues = "https://github.com/schvinkk/paperforge/issues"
 
 [tool.setuptools.dynamic]
 version = { attr = "paperforge.__version__" }

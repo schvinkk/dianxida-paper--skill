@@ -25,7 +25,7 @@ from .aigc import build_external_from_env, run_aigc
 from .formatting.formatter import FormatError, format_docx
 from .profile import get_builtin_profile, list_builtin_profiles, load_profile, normalize_profile, parse_requirements_docx
 from .providers.paperpass import PaperPassError, build_paperpass_provider
-from .report import build_batch_summary, build_check_summary, render_check_html, render_check_md, render_check_pdf
+from .report import build_batch_summary, build_check_summary, render_check_docx, render_check_html, render_check_md, render_check_pdf
 from .rewrite import RewriteError, rewrite_docx, rewrite_text
 from .similarity import SimilarityEngine, SourceDocument
 from .text import DocumentParseError, mask_filename, parse_document
@@ -294,6 +294,7 @@ def _emit_reports(task: dict, full: dict, args: argparse.Namespace, *, default_s
     html_out = getattr(args, "html", None)
     md_out = getattr(args, "md", None)
     pdf_out = getattr(args, "pdf", None)
+    docx_out = getattr(args, "docx", None)
     json_out = getattr(args, "json", None)
     out_dir = getattr(args, "out_dir", None)
     if out_dir:
@@ -304,6 +305,8 @@ def _emit_reports(task: dict, full: dict, args: argparse.Namespace, *, default_s
             md_out = str(base / f"{default_stem}_报告.md")
         if not pdf_out:
             pdf_out = str(base / f"{default_stem}_报告.pdf")
+        if not docx_out:
+            docx_out = str(base / f"{default_stem}_报告.docx")
         if not json_out:
             json_out = str(base / f"{default_stem}_结果.json")
     if html_out:
@@ -315,6 +318,9 @@ def _emit_reports(task: dict, full: dict, args: argparse.Namespace, *, default_s
     if pdf_out:
         _write_bytes(pdf_out, render_check_pdf(task, full))
         _eprint(f"[已生成] PDF：{pdf_out}")
+    if docx_out:
+        _write_bytes(docx_out, render_check_docx(task, full))
+        _eprint(f"[已生成] Word：{docx_out}")
     if json_out:
         _write_json_file(json_out, full)
         _eprint(f"[已生成] JSON：{json_out}")
@@ -607,7 +613,10 @@ def _run_render_report(args: argparse.Namespace) -> int:
     if args.pdf:
         _write_bytes(args.pdf, render_check_pdf(task, full))
         print(f"已生成 PDF：{args.pdf}")
-    if not (args.html or args.md or args.pdf):
+    if getattr(args, "docx", None):
+        _write_bytes(args.docx, render_check_docx(task, full))
+        print(f"已生成 Word：{args.docx}")
+    if not (args.html or args.md or args.pdf or getattr(args, "docx", None)):
         _write_bytes(f"{stem}.html", render_check_html(task, full).encode("utf-8"))
         print(f"已生成 HTML：{stem}.html")
     return 0
@@ -671,8 +680,9 @@ def _add_report_outputs(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--html", help="输出 HTML 报告路径")
     parser.add_argument("--md", help="输出 Markdown 报告路径")
     parser.add_argument("--pdf", help="输出 PDF 报告路径")
+    parser.add_argument("--docx", help="输出 Word (.docx) 报告路径")
     parser.add_argument("--json", help="输出完整结果 JSON 路径")
-    parser.add_argument("--out-dir", help="批量输出目录：自动生成 HTML/MD/PDF/JSON")
+    parser.add_argument("--out-dir", help="批量输出目录：自动生成 HTML/MD/PDF/DOCX/JSON")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -759,12 +769,13 @@ def build_parser() -> argparse.ArgumentParser:
     pp_parse.add_argument("-o", "--output", help="输出规则 JSON 路径（不指定则打印完整解析结果）")
     pp_parse.set_defaults(func=_run_profile)
 
-    p_rep = sub.add_parser("report", help="将已保存的检测结果 JSON 渲染为 HTML/Markdown/PDF")
+    p_rep = sub.add_parser("report", help="将已保存的检测结果 JSON 渲染为 HTML/Markdown/PDF/Word")
     p_rep.add_argument("--result", required=True, help="完整结果 JSON（check --json 输出）")
     p_rep.add_argument("--task", help="任务元信息 JSON（可选）")
     p_rep.add_argument("--html")
     p_rep.add_argument("--md")
     p_rep.add_argument("--pdf")
+    p_rep.add_argument("--docx")
     p_rep.set_defaults(func=_run_render_report)
     return parser
 

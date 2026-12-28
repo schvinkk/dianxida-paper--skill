@@ -33,11 +33,11 @@ PaperForge 采用“**纯函数核心引擎 + 平台服务层 + 零构建前端 
 | `paperforge/text.py` | 文档解析（.docx/.pdf/.txt/.md，仅内存）、字数统计（中文字+英文词）、文件名脱敏、文本规范化与偏移映射、引用识别、摘录生成 |
 | `paperforge/similarity.py` | 可解释相似度引擎：13 字符 n-gram 指纹 + 精确命中 + 区间合并 + 覆盖率；纵向 `against_library` 与横向 `horizontal_check`；输出带偏移/摘录的命中片段 |
 | `paperforge/academic.py` | OpenAlex / Crossref / Semantic Scholar 并发检索（带缓存、超时、容错、逐源状态），只比对题录与摘要 |
-| `paperforge/aigc.py` | 本地可解释启发式特征 + 外部 AIGC 服务适配（失败显式回退）；输出疑似度、分级、信号、建议 |
+| `paperforge/aigc.py` | 本地可解释启发式 2.0（`aigc-heuristic-2.0`：9 类信号 + Burstiness/词汇多样性/过渡词密度/段落均匀度/图表引用指标）+ 外部 AIGC 服务适配（失败显式回退）；输出疑似度、分级、信号、扩展 metrics 与建议 |
 | `paperforge/rewrite.py` | 辅助改写：受保护片段占位（数字/单位/引用/引号/网址/英文术语/公式）→ 规则替换/句式调整 → 还原并校验保护片段；Word 段落改写保留格式并跳过标题/题注/目录/参考文献/表格/图片/公式/域 |
 | `paperforge/profile.py` | 内置规则加载与深合并、自定义规则归一化与校验、从学校要求 Word 启发式解析规则并附证据 |
 | `paperforge/formatting/formatter.py` | OOXML/docx 排版引擎：封面、摘要/目录/正文分节、页眉页脚、域代码目录、标题层级、正文、题注、三线表、页码格式；原文指纹完整性校验与预检报告 |
-| `paperforge/report.py` | 摘要生成（查重/批量）、HTML/Markdown/PDF 报告渲染（自包含样式、转义、免责声明） |
+| `paperforge/report.py` | 摘要生成（查重/批量）、HTML/Markdown/PDF/Word(docx) 报告渲染（自包含样式、转义、免责声明、命中高亮 run、页脚域、AIGC 信号/建议）；`render_check_docx` 同时兼容 `check` 与 `library_batch` |
 | `paperforge/providers/paperpass.py` | PaperPass 公共库代理协议：Mock 演示提供方 + 真实 HTTP 客户端（轮询、归一化、限价校验、拒绝知网） |
 | `paperforge/providers/payments.py` | 支付网关抽象：Mock / 易支付 EPay / 微信支付 v3 Native / 支付宝当面付；下单、查单、退款、回调验签与事件归一化 |
 | `paperforge/platform/app.py` | FastAPI 路由、认证依赖、限流、CORS、异常处理、静态资源与隐私页托管、后台管理接口 |

@@ -1,6 +1,6 @@
 # HTTP API 契约
 
-- 基础路径：`http://<host>:<port>`；交互式文档（Swagger UI）：`/docs`；OpenAPI JSON：`/openapi.json`。
+- 基础路径：`http://<host>:<port>`；交互式文档（Swagger UI）：`/api/docs`；运行时 OpenAPI JSON：`/api/openapi.json`；随仓库发布的静态快照：[`docs/openapi.json`](openapi.json)（可直接导入 Postman / Apifox / OpenAPI Generator；契约测试保证与运行时一致）。
 - 认证：除公开接口外均需请求头 `Authorization: Bearer <token>`（登录/注册返回）。
 - 请求/响应：JSON 为 UTF-8；文件上传使用 `multipart/form-data`（字段名见各接口）。
 - 错误统一格式：`{"detail": "用户可读错误信息", "code": "machine_code"}`（Pydantic 校验错误为 FastAPI 标准 422 结构）。
@@ -28,15 +28,15 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/auth/login -H 'Content-Type: a
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/check/upload` | multipart：`file`（.docx/.pdf/.txt/.md，≤30MB）、`checkTypes`（逗号分隔：paperpass,academic,private,aigc）、`libraryId?`、`addToLibrary?`。返回 `taskId, orderNo, quote, estimatedPriceCents, wordCount, maskedFileName, requiresPayment, order...` |
-| POST | `/api/check/{taskId}/pay` | 对任务待支付订单发起支付：`{payMethod}`（mock/wechat/alipay/epay 按网关）；等同 `/api/orders/{orderNo}/pay` |
+| POST | `/api/check/upload` | multipart：`file`（.docx/.pdf/.txt/.md，≤30MB，按文件魔数/结构校验并防护伪装格式与压缩炸弹）、`checkTypes`（逗号分隔：paperpass,academic,private,aigc）、`libraryId?`、`addToLibrary?`。返回 `taskId, orderNo, quote, estimatedPriceCents, wordCount, maskedFileName, requiresPayment, order...` |
+| POST | `/api/check/{taskId}/pay` | 对任务待支付订单向任务所属用户发起支付：`{payMethod}`（仅 `wechat` / `alipay`；Mock 网关下同样传两者之一，随后用 `mock-pay` 或演示收银台确认）；等同 `/api/orders/{orderNo}/pay` |
 | GET | `/api/check/{taskId}/report` | 报告载荷：`taskId, kind, reportStatus(queued/running/completed/failed/expired), paid, report, summary, order, checkTypes, wordCount, message...` |
-| GET | `/api/check/{taskId}/report/download?format=html\|md\|pdf\|json` | 下载报告附件；未支付 402，未完成 409 |
+| GET | `/api/check/{taskId}/report/download?format=html\|md\|pdf\|docx\|json` | 下载报告附件，支持 `html / md / pdf / docx / json`（`docx` 为可编辑 Word 报告，含高亮片段、指标表与页脚页码）；未支付 402，未完成 409，非法格式 400 `invalid_format` |
 | DELETE | `/api/check/{taskId}` | 删除任务与报告（不可恢复） |
 | GET | `/api/tasks?limit=50` | 我的检测任务列表（`items`） |
 | GET | `/api/orders?limit=50` | 我的订单列表（`items`） |
 | GET | `/api/orders/{orderNo}` | 订单详情：`{order, task}` |
-| POST | `/api/orders/{orderNo}/pay` | 发起支付：`{payMethod?}`；返回支付参数（`payUrl/qrText/meta` 等，持久化进 `order.meta`） |
+| POST | `/api/orders/{orderNo}/pay` | 发起支付：`{payMethod}`（仅 `wechat` 或 `alipay`）；返回支付参数（`payUrl/qrText/meta` 等，持久化进 `order.meta`） |
 | POST | `/api/orders/{orderNo}/mock-pay` | 仅 Mock 网关：模拟支付成功并调度任务/激活套餐/改写订单 |
 | POST | `/api/orders/{orderNo}/...` | 支付回调统一为 `/api/payments/{provider}/notify`（GET/POST，验签 + 幂等） |
 
@@ -52,6 +52,7 @@ curl -s -X POST http://127.0.0.1:8000/api/check/upload \
 - 未选择支付即创建的任务状态为 `pending_payment`，原文保存在 TTL 缓存（默认 300s）；超时后自动取消并按需退款。
 - 检测流水线单组件失败会按项自动退款并在报告/任务中标注；全部失败任务 `failed` 并全额退款。
 - 演示模式 `paperpass` 的 `providerMode="mock"` 且 `providerModeLabel` 明确标注“演示模式（非真实 PaperPass）”。
+- `aigc` 预检结果（`provider=local_heuristic`）包含 `engineVersion="aigc-heuristic-2.0"`、`signals[]`（模板化、过渡词密度、句长均匀度、Burstiness、词汇丰富度、段落均匀度、对举套式、证据密度、开头多样性）与 `metrics`（`burstiness / lexicalDiversity / paragraphLengthCV / connectorDensityPer100 / citationMarkers` 等），仅作风格自检参考。
 
 ## 3. 辅助改写
 

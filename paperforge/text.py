@@ -21,6 +21,9 @@ from pypdf import PdfReader
 ALLOWED_EXTENSIONS = (".docx", ".pdf", ".txt", ".md")
 DEFAULT_MAX_BYTES = 30 * 1024 * 1024
 MAX_DOCX_XML_BYTES = 80 * 1024 * 1024
+MAX_DOCX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
+MAX_DOCX_ENTRIES = 512
+MAX_ZIP_COMPRESSION_RATIO = 120
 MAX_PDF_PAGES = 500
 MAX_TEXT_CHARS = 2_000_000
 
@@ -143,16 +146,27 @@ def _extract_docx_paragraphs(data: bytes) -> tuple[str, list[str]]:
     if not zipfile.is_zipfile(io.BytesIO(data)):
         raise DocumentParseError("文件不是有效的 Word (.docx) 文档")
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        names = set(zf.namelist())
-        if "word/document.xml" not in names:
+        infos = zf.infolist()
+        if len(infos) > MAX_DOCX_ENTRIES:
+            raise DocumentParseError("Word 文档内部结构异常（文件条目过多），已拒绝处理")
+        names = {info.filename for info in infos}
+        if "word/document.xml" not in names or "[Content_Types].xml" not in names:
             raise DocumentParseError("Word 文档缺少正文结构，无法解析")
+        total_uncompressed = sum(max(0, info.file_size) for info in infos)
+        if total_uncompressed > MAX_DOCX_UNCOMPRESSED_BYTES:
+            raise DocumentParseError("Word 文档解压后体积过大，已拒绝处理")
+        for info in infos:
+            if info.compress_size > 0 and info.file_size > 8 * 1024 * 1024:
+                if info.file_size / info.compress_size > MAX_ZIP_COMPRESSION_RATIO:
+                    raise DocumentParseError("Word 文档压缩比异常（疑似压缩炸弹），已拒绝处理")
         total_xml = sum(
-            zf.getinfo(n).file_size for n in names if n.startswith("word/") and n.endswith(".xml")
+            info.file_size for info in infos if info.filename.startswith("word/") and info.filename.endswith(".xml")
         )
         if total_xml > MAX_DOCX_XML_BYTES:
             raise DocumentParseError("Word 文档解压后体积过大，已拒绝处理")
         try:
-            root = etree.fromstring(zf.read("word/document.xml"))
+            parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False, recover=False, load_dtd=False)
+            root = etree.fromstring(zf.read("word/document.xml"), parser=parser)
         except etree.XMLSyntaxError as exc:
             raise DocumentParseError("Word 文档 XML 结构损坏，无法解析") from exc
     body = root.find(f"{W}body")
@@ -216,6 +230,15 @@ def _extract_pdf_text(data: bytes) -> tuple[str, int]:
 
 
 def _decode_text(data: bytes) -> str:
+    # UTF-16 BOM 是合法文本文件，先按 BOM 解码，避免被 NUL 字节误判为二进制
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise DocumentParseError("文本文件编码无法识别，请使用 UTF-8 或 GB18030 编码") from exc
+    sample = data[:8192]
+    if b"\x00" in sample or sample.count(b"\x00") > 0:
+        raise DocumentParseError("文本文件包含二进制内容，请上传 UTF-8 / GB18030 编码的纯文本")
     for enc in ("utf-8-sig", "utf-8", "gb18030", "big5"):
         try:
             return data.decode(enc)

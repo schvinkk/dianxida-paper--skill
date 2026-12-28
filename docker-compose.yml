@@ -1,7 +1,7 @@
 services:
   paperforge:
     build: .
-    image: paperforge-thesis:1.0.0
+    image: paperforge-thesis:1.1.0
     container_name: paperforge
     restart: unless-stopped
     ports:

@@ -3,7 +3,7 @@
 > 论文排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 可商用计费平台
 > **一个仓库，五种形态：AI Agent Skill / CLI / Web 工作台 / HTTP API / JavaScript SDK**
 
-[![CI](https://github.com/schvinkk/dianxida-paper--skill/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/dianxida-paper--skill/actions/workflows/ci.yml)
+[![CI](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 
@@ -21,7 +21,7 @@ PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-fo
 | 命令行 CLI | `paperforge`（`python -m paperforge`） | 本地离线查重、排版、改写、报告导出，无需启动服务 |
 | Web 工作台 | `http://127.0.0.1:8000/` | 学生端上传/支付/报告/记录/自建库；管理端 `/admin` 运营后台 |
 | HTTP API | `/api/*`，交互文档 `/docs` | 网站/小程序/APP 接入，完整 REST + OpenAPI |
-| JavaScript SDK | [`sdk/paperforge-api.js`](sdk/paperforge-api.js) | 浏览器 `<script>` 或 Node.js 零依赖调用全部接口 |
+| JavaScript SDK | [`sdk/paperforge-api.js`](sdk/paperforge-api.js) + [`paperforge-api.d.ts`](sdk/paperforge-api.d.ts) | 浏览器 `<script>`、Node.js 或 TypeScript，零依赖调用全部接口；附 [`docs/INTEGRATION.md`](docs/INTEGRATION.md) 网站接入指南 |
 
 另提供 `Dockerfile` / `docker-compose.yml` / GitHub Actions CI，一条命令即可部署或做二次开发。
 
@@ -34,7 +34,9 @@ PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-fo
 - **PaperPass 公共库代理（`paperpass`）**：按千字计费，后台配置上游地址/令牌/回调密钥（加密存储），Mock 演示模式可完整走通支付闭环；后台强制校验售价不低于 **1.4 元/千字** 限价；明确提示“演示模式非真实 PaperPass”“生产须披露上游留存规则”。
 - **公开学术源预检（`academic`）**：并发查询 OpenAlex / Crossref / Semantic Scholar，仅比对题录与摘要，逐源返回状态与降级提示，不替代全库查重。
 - **自建库互查（`private`）**：字符 n-gram 指纹 + 精确区间高亮，本地确定性算法；支持**纵向查重**（逐篇对照库内文档）与**横向互查**（同学论文两两比对，输出相似文档对/每篇最高相似度/命中片段）；默认不入库，仅主动勾选或管理员导入的文档保存全文；按内容哈希去重；支持成员/角色管理、按篇计费与班级套餐（默认 ¥150 / 50 次）。
-- **AIGC 疑似度预检（`aigc`）**：可解释本地启发式特征（模板连接词、句长分布、套话密度等）+ 可选外部服务；外部失败自动回退并显式标注，给出疑似度、风险分级、信号与修改建议。
+- **AIGC 疑似度预检（`aigc`）**：可解释本地启发式 2.0（模板连接词、过渡词密度、句长分布、Burstiness、词汇丰富度、段落均匀度、证据/引用密度等 9 类信号）+ 可选外部服务；外部失败自动回退并显式标注，给出疑似度、风险分级、逐段原因与修改建议。
+- **报告导出**：HTML / Markdown / PDF / **Word（.docx，可编辑，含高亮片段与页码）** / JSON 五种格式，Web、API、CLI、SDK 全形态一致。
+- **上传安全**：按扩展名与文件魔数/内部结构校验；docx 防护压缩炸弹、过多条目与 XML 实体；支持 UTF-16 BOM 文本；加密/损坏/扫描 PDF 明确提示。
 
 ### 2. 学校规则排版
 
@@ -73,8 +75,8 @@ PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-fo
 ### 本地一键启动（Python 3.10+）
 
 ```bash
-git clone https://github.com/schvinkk/dianxida-paper--skill.git
-cd dianxida-paper--skill
+git clone https://github.com/schvinkk/paperforge.git
+cd paperforge
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 paperforge serve --host 127.0.0.1 --port 8000
@@ -107,11 +109,11 @@ paperforge doctor
 ## CLI 用法（离线可用）
 
 ```bash
-# 多引擎检测并导出 HTML / Markdown / PDF / JSON 报告
+# 多引擎检测并导出 HTML / Markdown / PDF / Word / JSON 报告
 paperforge check 我的论文.docx --types paperpass,aigc,private --library-dir ./往届论文库 --out-dir ./out
 
 # 公开学术源预检（联网查询 OpenAlex / Crossref / Semantic Scholar）
-paperforge check 我的论文.pdf --types academic,aigc --html report.html --pdf report.pdf
+paperforge check 我的论文.pdf --types academic,aigc --html report.html --pdf report.pdf --docx report.docx
 
 # 自建库纵向查重 / 横向互查
 paperforge library check --mode vertical --file 待查论文.docx --library-dir ./往届库 --json vertical.json
@@ -128,7 +130,7 @@ paperforge profile parse-requirements 学校格式要求.docx -o my_school.json
 paperforge format 毕业论文.docx --profile-file my_school.json -o 排版后.docx
 
 # 将已保存 JSON 重新渲染报告
-paperforge report --result out/我的论文_结果.json --html re.html --pdf re.pdf
+paperforge report --result out/我的论文_结果.json --html re.html --pdf re.pdf --docx re.docx
 ```
 
 常用子命令：`serve` `doctor` `check` `library check` `rewrite` `format` `profile list|show|validate|parse-requirements` `report`。全部支持 `--help`。
@@ -137,7 +139,7 @@ paperforge report --result out/我的论文_结果.json --html re.html --pdf re.
 
 ## Web 工作台
 
-- 学生端：`/#/home` 上传首页与检测类型/价格预估 → `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 双/四维报告与 HTML/MD/PDF/JSON 下载 → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口与文档/批量互查/成员/套餐/设置 → `/#/rewrite` 辅助改写（文本/Word）→ `/#/format` 排版与规则解析 → `/#/privacy` 隐私说明与投诉。
+- 学生端：`/#/home` 上传首页与检测类型/价格预估 → `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 双/四维报告与 HTML/MD/PDF/**Word**/JSON 下载 → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口与文档/批量互查/成员/套餐/设置 → `/#/rewrite` 辅助改写（文本/Word）→ `/#/format` 排版与规则解析 → `/#/privacy` 隐私说明与投诉。
 - 管理后台：`/#/admin`（需管理员登录），含运营总览、价格与限价提醒、订单/退款、任务重试、排版规则 CRUD、上游配置与测试、隐私开关与清理、投诉/用户/自建库/审计。
 - 前端为**零构建、零第三方 JS 依赖**的原生 SPA（`paperforge/web/`），由后端直接托管，Docker/单进程即可运行。
 
@@ -158,12 +160,12 @@ paperforge report --result out/我的论文_结果.json --html re.html --pdf re.
     // 演示模式可直接 await pf.mockPay(up.orderNo)
   }
   const result = await pf.waitForReport(up.taskId);
-  const pdf = await pf.downloadReport(up.taskId, 'pdf');
-  PaperForge.saveBlob(pdf.blob, pdf.filename);
+  const word = await pf.downloadReport(up.taskId, 'docx'); // html | md | pdf | docx | json
+  PaperForge.saveBlob(word.blob, word.filename);
 </script>
 ```
 
-Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。方法覆盖认证、检测、支付、报告、改写、排版、自建库、投诉与全部后台接口；运行 `node --test sdk/paperforge-api.test.mjs` 验证。详见 [`sdk/README.md`](sdk/README.md)。
+Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。自带 TypeScript 类型声明 `sdk/paperforge-api.d.ts` 与 `sdk/package.json`，方法覆盖认证、检测、支付、报告、改写、排版、自建库、投诉与全部后台接口；运行 `node --test sdk/paperforge-api.test.mjs` 验证。网站接入请直接看 [`docs/INTEGRATION.md`](docs/INTEGRATION.md)，SDK 细节见 [`sdk/README.md`](sdk/README.md)。
 
 ---
 
@@ -193,9 +195,9 @@ paperforge/                   # Python 包（核心引擎 + 平台 + CLI + 前�
   platform/                   # FastAPI 应用、数据库、服务、缓存、安全、multipart
   web/                        # 零构建 Web SPA（工作台 + 管理后台）
   cli.py                      # paperforge 命令行入口
-sdk/                          # 零依赖 JS SDK + Node 测试
-tests/                        # pytest：核心引擎 / 供应商 / 平台流程 / 自建库与后台 / CLI
-docs/                         # 架构、API、部署、验收、隐私合规、许可证
+sdk/                          # 零依赖 JS SDK + TypeScript 类型 + Node 测试
+tests/                        # pytest：核心引擎 / 供应商 / 平台流程 / 自建库与后台 / CLI / 报告与安全 / 文档契约
+docs/                         # 架构、API、OpenAPI 快照、接入指南、部署、验收、隐私合规、许可证
 references/                   # 原 DXAT 排版指南与 OOXML 资料（保留兼容）
 scripts/merge_thesis.py       # 旧版排版脚本（保留兼容；推荐使用 paperforge format）
 SKILL.md + paperforge-skill.zip  # AI Agent Skill 与安装包
@@ -207,7 +209,7 @@ Dockerfile docker-compose.yml .env.example pyproject.toml
 ## 测试
 
 ```bash
-# Python：核心引擎 + 平台 + CLI + 验收专项（53 项）
+# Python：核心引擎 + 平台 + CLI + 报告/安全 + 文档契约（59 项）
 python -m pytest tests -q
 
 # JavaScript SDK（4 项）
@@ -229,7 +231,8 @@ CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、N
 ## 文档导航
 
 - [架构设计](docs/ARCHITECTURE.md)
-- [HTTP API 契约](docs/API.md)
+- [HTTP API 契约](docs/API.md) · [OpenAPI 快照](docs/openapi.json)
+- [网站接入指南](docs/INTEGRATION.md)
 - [部署与运维](docs/DEPLOYMENT.md)
 - [需求验收矩阵](docs/ACCEPTANCE.md)
 - [隐私与合规说明](docs/PRIVACY_AND_COMPLIANCE.md)
