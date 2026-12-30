@@ -45,7 +45,8 @@ async function renderRoute() {
 
   // 每次路由切换同步公共数据（价格 / 隐私 / 健康状态）与登录态（无效 token 自动清理）
   await loadPublicData();
-  if (isLoggedIn()) await loadMe(true);
+  // 刷新页面后内存里的 state.user 为空，必须凭 token 重新拉取用户，否则受保护路由会被误判未登录
+  await loadMe(true);
   if (seq !== renderSeq) return;
 
   if (AUTH_ROUTES.has(name) && !isLoggedIn()) {

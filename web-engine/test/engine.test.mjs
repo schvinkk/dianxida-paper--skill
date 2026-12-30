@@ -123,7 +123,8 @@ test("三档模式都能跑通", () => {
 });
 
 test("docx 正文提取", async () => {
-  const bytes = new Uint8Array(readFileSync(samplePath));
+  // 用引擎自带的 buildDocx 生成测试样本，避免依赖未入库的二进制 fixture
+  const bytes = buildDocx([{ text: "信息技术论文", heading: true }, { text: SAMPLE_A }]);
   const paras = await extractDocxParagraphs(bytes);
   assert.ok(paras.length >= 2);
   assert.match(paras[0], /信息技术|论文/);

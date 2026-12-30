@@ -167,21 +167,25 @@ def tier_catalog(pricing: Any = None, *, premium_live: bool = False) -> dict:
 # 成本与毛利（后台用；不对外暴露）
 # ---------------------------------------------------------------------------
 
-def upstream_cost_cents(check_types: Iterable[str], word_count: int) -> int:
-    """按千字估上游成本（分）。标准版项目成本为 0。"""
+def upstream_cost_cents(check_types: Iterable[str], word_count: int, tier: Any = TIER_STANDARD) -> int:
+    """按千字估上游成本（分）。标准版走本地/免费引擎，成本为 0；高级版才计第三方成本。"""
     wc = max(1, int(word_count or 0))
     total = 0
+    premium = normalize_tier(tier) == TIER_PREMIUM
     for key in (check_types or []):
-        unit = PREMIUM_UPSTREAM_COST_PER_1000_CENTS.get(str(key))
+        k = str(key)
+        if not premium and k not in PREMIUM_ONLY_ITEMS:
+            continue
+        unit = PREMIUM_UPSTREAM_COST_PER_1000_CENTS.get(k)
         if unit:
             total += (wc * unit + 999) // 1000
     return total
 
 
-def margin(order_amount_cents: int, check_types: Iterable[str], word_count: int) -> dict:
+def margin(order_amount_cents: int, check_types: Iterable[str], word_count: int, tier: Any = TIER_STANDARD) -> dict:
     """单笔毛利：收入 − 上游成本。标准版成本为 0，毛利=收入。"""
     revenue = int(order_amount_cents or 0)
-    cost = upstream_cost_cents(check_types, word_count)
+    cost = upstream_cost_cents(check_types, word_count, tier)
     return {
         "revenueCents": revenue,
         "upstreamCostCents": cost,
@@ -201,7 +205,7 @@ def margin_summary(orders: Iterable[dict], pricing: Any = None) -> dict:
         wc = int(o.get("wordCount", o.get("word_count", 0)) or 0)
         types = o.get("checkTypes", o.get("check_types", [])) or []
         tier = normalize_tier(o.get("tier"))
-        cost = upstream_cost_cents(types, wc)
+        cost = upstream_cost_cents(types, wc, tier)
         total_rev += amount
         total_cost += cost
         slot = by_tier[tier]

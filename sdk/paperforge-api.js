@@ -1,5 +1,5 @@
 /*!
- * PaperForge 论文工坊 JavaScript SDK v1.1.0
+ * PaperForge 论文工坊 JavaScript SDK v1.1.1
  * 支持浏览器（window.PaperForge.PaperForgeClient）与 Node.js（require('./paperforge-api.js')）。
  * 零依赖，基于原生 fetch / FormData / Blob。
  */
@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
 
   class PaperForgeError extends Error {
     constructor(message, { status = 0, code = '', detail = '', payload = null, url = '' } = {}) {

@@ -28,7 +28,7 @@ def make_docx_bytes(paragraphs: list[str]) -> bytes:
 
 
 def test_public_pricing_pay_redirects_and_pricing_guard(bundles):
-    b = bundles(subdir="pricing")
+    b = bundles(subdir="pricing", paperpass_override=FakePaperPass(), academic_override=FakeAcademic())
 
     async def scenario():
         async with api_client(b.app) as client:

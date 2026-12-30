@@ -2,6 +2,19 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [1.1.1] - 2026-12-30
+
+稳定性与界面修复版本：解决桌面端主内容区空白、刷新后登录态丢失两个阻断性问题，并统一分层计费口径。
+
+### 修复
+
+- **桌面端主内容区空白**：`.nav-mask` 仅在移动端媒体查询中定义，桌面端成为 CSS Grid 的第二个普通子项，把 `.main-wrap` 挤到第二行并导致内容区错位。现默认 `display:none`，仅在移动端抽屉导航时显示。
+- **刷新后登录态丢失**：`renderRoute()` 原来只在内存中已有 `state.user` 时才请求 `/api/auth/me`，硬刷新后受保护页面（我的记录 / 自建库 / 辅助改写 / 学校规则排版 / 管理后台）全部被重定向登录页。现启动时凭 token 恢复用户会话。
+- **顶栏用户信息换行**：修复用户名与角色在同一行显示成“平台管理员平台管理员”的排版问题。
+- **standard 分层毛利口径**：`upstream_cost_cents`、`margin`、`margin_summary` 按 `tier` 区分，standard 档本地查重 / AIGC 引擎不计第三方成本，修复 `test_margin_standard_is_pure_profit`。
+- **premium 档测试可注入**：`premium_is_live()` 识别测试/二次开发注入的 `paperpass_override`，生产环境未配置上游时仍拒绝售卖 premium。
+- 同步 `docs/openapi.json`、版本号（1.1.1）与 SDK 资产。
+
 ## [Unreleased]
 
 ### 新增

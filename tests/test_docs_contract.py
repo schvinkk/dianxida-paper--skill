@@ -48,7 +48,7 @@ def test_openapi_snapshot_matches_runtime_app(bundles):
 
 
 def test_version_and_sdk_assets_in_sync():
-    assert __version__ == "1.1.0"
+    assert __version__ == "1.1.1"
     sdk_js = (ROOT / "sdk" / "paperforge-api.js").read_text(encoding="utf-8")
     m = re.search(r"const VERSION = '([^']+)'", sdk_js)
     assert m and m.group(1) == __version__

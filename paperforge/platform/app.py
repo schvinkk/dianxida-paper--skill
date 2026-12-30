@@ -372,6 +372,9 @@ def _execute_rewrite_text(s: "AppState", user: User, text: str, mode: str, order
 def premium_is_live(s) -> bool:
     """高级版是否真的可售：上游真的接通（PaperPass 走 http）才算开卖，否则只做「预约」。"""
     try:
+        # 测试/二次开发注入的 provider 视为已接通（生产环境无 override）
+        if getattr(s, "paperpass_override", None) is not None:
+            return True
         with s.db.session() as db:
             up = db.get(UpstreamConfig, 1)
         return bool(premium_on_sale(getattr(s, "settings", None), up))

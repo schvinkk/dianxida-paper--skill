@@ -60,7 +60,7 @@ export function mountShell(app, { active = 'home', title = '', subtitle = '', sh
           <a class="btn btn-ghost btn-sm hide-sm" href="#/privacy">${icon('shield')}隐私承诺</a>
           ${user ? `<button class="user-chip" id="user-chip" aria-label="账号菜单">
               <span class="avatar">${esc((user.name || user.email || 'U').slice(0, 1).toUpperCase())}</span>
-              <span style="text-align:left"><span class="u-name">${esc(user.name || user.email)}</span><span class="u-role">${isAdmin() ? '平台管理员' : '已登录'}</span></span>
+              <span style="text-align:left;display:flex;flex-direction:column;line-height:1.25"><span class="u-name">${esc(user.name || user.email)}</span><span class="u-role">${isAdmin() ? '平台管理员' : '已登录'}</span></span>
             </button>` : `<button class="btn btn-primary btn-sm" id="login-btn">${icon('lock')}登录 / 注册</button>`}
         </div>
       </header>

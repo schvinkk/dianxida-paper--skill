@@ -39,6 +39,9 @@ async def wait_report(client, headers, task_id, timeout=5.0):
 
 async def upload_check(client, headers, *, text=SAMPLE_TEXT, check_types="paperpass,academic,aigc", filename="我的毕业论文_张三.txt", extra=None):
     data = {"checkTypes": check_types}
+    # 含 PaperPass（高级版专属）的用例走 premium；标准/高级分层本身由 test_tiers 专项覆盖
+    if "paperpass" in str(check_types):
+        data["tier"] = "premium"
     if extra:
         data.update(extra)
     r = await client.post(
