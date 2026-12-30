@@ -28,6 +28,8 @@
 | 公开学术源预检（OpenAlex/Crossref/Semantic Scholar，仅题录摘要，逐源状态） | 已完成（离线可降级） | `academic.py`、`tests/test_providers.py` |
 | AIGC 疑似度预检 + 辅助改写（可解释、保护数字引用、Word 改写、订单闭环） | 已完成（AIGC 启发式 2.0：9 类信号 + 扩展 metrics；上传魔数/结构/压缩炸弹/XXE 加固） | `aigc.py`、`rewrite.py`、`text.py`、`/api/rewrite*`、`tests/test_platform_extended.py`、`tests/test_report_docx_and_security.py` |
 | 学校规则排版（dxat/generic、学校要求 Word 解析、自定义规则、三线表/目录/分节、原文完整性校验） | 已完成（由原 Skill 升级） | `formatting/formatter.py`、`profile.py`、`data/profiles/*.json`、`tests/test_core.py`、CLI 测试 |
+| 免费论文体检（v1.3.0：结构/引用/行文/学术规范四维、优先修改清单、Markdown 报告、免登录不落盘，CLI/API/SDK/Web 全形态） | 已完成 | `paperforge/preflight.py`、`POST /api/preflight/upload`、`paperforge preflight`、`/#/preflight`、`tests/test_preflight.py`、`docs/PREFLIGHT.md` |
+| 纸上书房视觉主题（v1.2.0 起：暖纸 + 松墨绿 + 赭石，全站组件与响应式） | 已完成 | `paperforge/web/styles.css`、`docs/assets/*.png`、`docs/BENCHMARK-UI.md` |
 | 订单支付闭环（微信/支付宝/易支付/Mock、幂等回调、失败/部分失败退款、班级套餐、后台退款） | 已完成（真实商户待配置联调） | `providers/payments.py`、`platform/services.py`、`tests/test_providers.py`、`tests/test_platform_flow.py` |
 | 前端页面（上传首页、检测类型与预估、支付页、四维报告、我的记录、自建库入口/详情、辅助改写、规则排版、隐私说明） | 已完成 | `paperforge/web/`，Web e2e 覆盖主要路径 |
 | 后台管理（运营总览、上游配置、价格与限价提醒、订单/退款、自建库、任务重试、规则管理、隐私开关、投诉/用户/审计） | 已完成 | `admin.js`、`/api/admin/*`，后端与 Web 冒烟/完整 e2e 覆盖 |
@@ -49,7 +51,7 @@
 | `tests/test_docs_contract.py`（2） | OpenAPI 静态快照与运行时一致、operationId 唯一、版本与 SDK 资产/类型声明同步 | 2 passed |
 | `node --test sdk/paperforge-api.test.mjs`（4） | SDK 认证/错误映射/上传/轮询/下载（含 docx）/Word 改写响应头/后台 multipart | 4 passed |
 | 本地 Web 集成 harness（jsdom + 真实 FastAPI ASGI worker，9 场景） | 注册/隐私投诉、上传三检测项→支付→报告→5 种格式下载（含 docx）、我的记录、自建库创建→导入去重→成员/设置→套餐抵扣→支付互查、文本改写 402→支付→恢复、Word 改写、排版预检/生成、后台 8 标签页全操作、未授权跳转 | 9/9 passed（临时测试设施，不随仓库提交） |
-| 打包验证 | `pip install --no-deps --target ... .` 构建 wheel，确认 `paperforge/web/**`（20 个文件）与 `data/profiles/*.json` 已打入（v1.1.0 复验） | 通过 |
+| 打包验证 | `pip install --no-deps --target ... .` 构建 wheel，确认 `paperforge/web/**`（21 个文件）与 `data/profiles/*.json` 已打入（v1.3.0 复验） | 通过 |
 
 共计 **59 个 pytest + 4 个 Node SDK 测试**全部通过，另完成 9 个 Web 端到端场景验证。
 

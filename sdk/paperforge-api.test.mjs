@@ -119,3 +119,24 @@ test('自建库与后台接口路径/字段', async () => {
   assert.ok(calls[3].url.endsWith('/api/check/T%2F9'));
   assert.equal(calls[3].method, 'DELETE');
 });
+test('免费论文体检：公开接口不带 token，支持 Markdown 报告', async () => {
+  const { fn, calls } = makeMockFetch(async (call) => {
+    if (call.url.endsWith('/api/preflight/upload')) {
+      if (call.body instanceof FormData && call.body.get('format') === 'md') {
+        return { body: '# 体检报告', headers: { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': 'attachment; filename="paperforge-preflight.md"' } };
+      }
+      return { json: { score: 86, grade: '规范良好', actions: [], markdown: '# 体检报告' } };
+    }
+    return { json: {} };
+  });
+  const client = new PaperForgeClient({ baseUrl: 'https://pf.example', token: 'secret', fetchImpl: fn });
+  const file = new File(['摘要\n本文研究县域电商。'], '论文.txt', { type: 'text/plain' });
+  const report = await client.preflight(file);
+  assert.equal(report.score, 86);
+  assert.equal(calls[0].headers.Authorization, undefined, '公开体检接口不应携带 token');
+  assert.equal(calls[0].method, 'POST');
+  assert.ok(calls[0].body instanceof FormData && calls[0].body.get('file'));
+  const md = await client.preflightReportMarkdown(file);
+  assert.equal(await md.blob.text(), '# 体检报告');
+  assert.equal(md.filename, 'paperforge-preflight.md');
+});

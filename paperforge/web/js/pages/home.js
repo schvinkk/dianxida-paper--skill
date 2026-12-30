@@ -97,6 +97,10 @@ export async function renderHome(app) {
         <div class="section-eyebrow">论文交付前 · 一站式自查</div>
         <h1>把论文交出去之前，<br>先在这里<em>过一遍</em>。</h1>
         <p class="lead">从上传到拿到可编辑的 Word 报告，只需三步。查重预检、AIGC 风格自检、自建库互查与学校规则排版在同一个工作台完成，每一步都告诉你为什么、怎么做。</p>
+        <div class="head-cta-row">
+          <a class="btn btn-accent" href="#/preflight">${icon('clipboardCheck')}先做一次免费论文体检</a>
+          <span class="head-cta-note">不用登录 · 10–30 秒出体检单 · 原文不落盘</span>
+        </div>
         <div class="head-promises">
           <span class="promise-chip">${icon('shield')}原文不落盘</span>
           <span class="promise-chip">${icon('layers')}四项交叉验证</span>
@@ -251,6 +255,10 @@ export async function renderHome(app) {
         <section class="rail-card">
           <h3>一站式论文工具</h3>
           <div class="tool-list">
+            <a class="tool-row" href="#/preflight">
+              <span class="tr-icon bg-teal">${icon('clipboardCheck')}</span>
+              <span class="tr-body"><b>免费论文体检 <span class="tag tag-green">免登录</span></b><span>结构 / 引用 / 行文 / 规范四维自检，给出优先修改清单</span></span>${icon('chevronRight')}
+            </a>
             <a class="tool-row" href="#/format">
               <span class="tr-icon bg-teal">${icon('layout')}</span>
               <span class="tr-body"><b>学校规则排版</b><span>内置滇西大规则，可解析学校要求 Word</span></span>${icon('chevronRight')}
@@ -290,6 +298,12 @@ export async function renderHome(app) {
     </div>
 
     <div class="tools-strip">
+      <a class="tool-tile tool-tile-preflight" href="#/preflight">
+        <span class="tt-top"><span class="tt-icon bg-teal">${icon('clipboardCheck')}</span><span class="tt-index">00 / PREFLIGHT</span></span>
+        <h3>免费论文体检 <span class="tag tag-green">免登录</span></h3>
+        <p>上传论文 10–30 秒拿到四维体检单：章节结构、引用对应、行文节奏与占位符，按优先级告诉你先改哪几处。</p>
+        <span class="tt-link">免费体检 ${icon('arrowRight')}</span>
+      </a>
       <a class="tool-tile" href="#/format">
         <span class="tt-top"><span class="tt-icon bg-teal">${icon('layout')}</span><span class="tt-index">01 / FORMAT</span></span>
         <h3>学校规则排版</h3>

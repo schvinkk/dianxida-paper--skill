@@ -2,6 +2,31 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [1.3.0] - 2026-12-30
+
+免费入口与全形态打通版本：在 v1.2「纸上书房」界面基础上新增免登录、不落盘的「免费论文体检」，把普通学生从「不知道从哪查」自然引到排版、改写与四维检测。
+
+### 新增
+
+- **免费论文体检（`paperforge preflight`）**：新增 `paperforge/preflight.py`（引擎 `preflight-1.0`），对 `.docx / .pdf / .txt / .md` 在内存中完成四维自检——结构 40 分（10 类常见章节、Word 样式 / Markdown / 启发式大纲）、引用 25 分（`[n]` 编号区间展开、作者-年份、正文↔文献双向核对、GB/T 7714 类型标识与年份）、行文 20 分（段落/句长、长句、重复段、标题层级）、学术规范 15 分（占位符、空括号、重复粘贴）；输出百分制总分、等级、四维分数条、优先修改清单（带 `severity / priority / ctaHref`）、完整 JSON 与 Markdown 报告。
+- **公开接口**：`POST /api/preflight/upload`（multipart `file`；可选 `format=md` 直接下载 Markdown），仅内存解析、不建任务、不落库、无需登录；错误码 `file_required / document_parse_error / file_too_large`。
+- **CLI**：`paperforge preflight <file> [--json out.json] [--md out.md] [--json-stdout] [--no-disclaimer]`，本地离线可用。
+- **SDK 1.3.0**：新增 `preflight(file)`、`preflightReportMarkdown(file)`（公开接口，无需令牌）与 `PreflightReport` 等 TypeScript 类型、Node 测试（SDK 共 5 项）。
+- **Web `/#/preflight`**：沿用「纸上书房」设计系统，新增拖拽上传、隐私提示、三步说明；结果页含分数环、四维分数条、优先修改清单、章节结构网格与缺失提示、可展开大纲、引用统计与编号芯片、行文指标、学术规范 checklist、下一步卡片、复制/下载 Markdown/重新体检；所有后端文本经 `esc()` 转义。
+- **入口与导航**：侧边栏工作台首位新增「论文体检」与「免费」标签；移动端底部 tabbar 从 4 项调整为 5 项（体检 / 检测 / 排版 / 改写 / 记录）；首页头部新增「先做一次免费论文体检」赭石按钮与说明，右侧工具列表与底部工具带新增免费体检入口（4 列响应式）；隐私说明页补充体检文件不落库说明。
+- **文档与测试**：新增 `docs/PREFLIGHT.md`、`tests/test_preflight.py`（6 项）与 Web 公开入口契约断言；更新 `README.md`、`SKILL.md`、`docs/API.md`、`docs/INTEGRATION.md`、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、`docs/PRIVACY_AND_COMPLIANCE.md`、`docs/openapi.json`（51 条路径、版本 1.3.0）与 SDK 文档；更新全部界面实拍与横幅（v1.3 整合界面）。
+
+### 修复
+
+- 移动端首页工作台：修复 `.rail` 在窄屏沿用 `align-items: start` 与 `1fr` 网格最小尺寸导致右侧溢出 8px 的问题，改为 `minmax(0, 1fr)` + `align-items: stretch`。
+- 首页右侧工具行「免费论文体检」去掉与标题重复的「免费」徽标，改为「免登录」。
+
+### 验证
+
+- `python -m pytest tests -q`：**78 passed**（remote v1.2 基线 71 项 + `tests/test_preflight.py` 6 项 + Web 体检入口契约 1 项）。
+- `node --test sdk/paperforge-api.test.mjs`：**5 passed**；`node --test web-engine/test/engine.test.mjs`：**19 passed**。
+- 真实 Chromium 验证：论文体检空态/上传/结果页、首页、登录、排版、改写、自建库、记录、管理后台、隐私页均无 console/page error、无 ≥400 API；1440 桌面、390 手机视口无横向溢出；桌面与移动端视觉检查通过。
+
 ## [1.2.0] - 2026-12-30
 
 「纸上书房 / Academic Atelier」界面与可用性大版本：全站重做视觉与排版，重写检测工作台、检测报告与学校规则排版三条主链路，修复首页上传阻断缺陷，并新增前端主链路契约测试。

@@ -31,6 +31,7 @@ PaperForge 采用“**纯函数核心引擎 + 平台服务层 + 零构建前端 
 | 模块 | 职责 |
 | --- | --- |
 | `paperforge/text.py` | 文档解析（.docx/.pdf/.txt/.md，仅内存）、字数统计（中文字+英文词）、文件名脱敏、文本规范化与偏移映射、引用识别、摘录生成 |
+| `paperforge/preflight.py` | 免费论文体检引擎（`preflight-1.0`）：结构与章节大纲、引用双向核对（`[n]` / 作者-年份 / GB/T 7714）、行文指标、学术规范占位符检查；输出百分制评分、优先修改清单与 Markdown 报告；仅内存处理、不落库 |
 | `paperforge/similarity.py` | 可解释相似度引擎：13 字符 n-gram 指纹 + 精确命中 + 区间合并 + 覆盖率；纵向 `against_library` 与横向 `horizontal_check`；输出带偏移/摘录的命中片段 |
 | `paperforge/academic.py` | OpenAlex / Crossref / Semantic Scholar 并发检索（带缓存、超时、容错、逐源状态），只比对题录与摘要 |
 | `paperforge/aigc.py` | 本地可解释启发式 2.0（`aigc-heuristic-2.0`：9 类信号 + Burstiness/词汇多样性/过渡词密度/段落均匀度/图表引用指标）+ 外部 AIGC 服务适配（失败显式回退）；输出疑似度、分级、信号、扩展 metrics 与建议 |

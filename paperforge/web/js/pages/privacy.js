@@ -36,7 +36,7 @@ export async function renderPrivacy(app) {
         <div>
           <div class="hero-eyebrow"><span class="dot"></span>PaperForge 论文工坊 · 隐私与数据处理说明</div>
           <h1 style="font-size:26px">你的论文原文，<em>只做检测，不做留存</em></h1>
-          <p class="lead" style="font-size:14px">我们按“最小必要”原则设计数据处理链路：原始文件仅内存解析不落盘，主站数据库不保存论文全文，临时文本自动过期清理，检测报告仅保存摘要与命中片段摘录。</p>
+          <p class="lead" style="font-size:14px">我们按“最小必要”原则设计数据处理链路：免费论文体检与检测的原始文件都仅内存解析、不落盘，主站数据库不保存论文全文，临时文本自动过期清理，检测报告仅保存摘要与命中片段摘录。</p>
           <div class="hero-pills">
             <span class="hero-pill">${icon('shield')}原文不落盘</span>
             <span class="hero-pill">${icon('clock')}临时文本 TTL ${esc(ttl)} 秒</span>
@@ -91,6 +91,7 @@ export async function renderPrivacy(app) {
           <div class="card-body">
             <div class="kv-list">
               <div class="kv-row"><span class="k">原始上传文件（Word / PDF / TXT）</span><span class="v"><b>仅在服务器内存解析，不写入磁盘</b></span></div>
+              <div class="kv-row"><span class="k">免费论文体检文件（/preflight）</span><span class="v"><b>仅在服务器内存解析</b>；不建任务、不建订单、不写入任何数据库表</span></div>
               <div class="kv-row"><span class="k">待检测文本临时缓存</span><span class="v">进程内存 TTL 缓存，默认 <b>${esc(ttl)} 秒</b>；检测成功立即清除；服务重启即清空，未支付订单自动取消并退款（如有）</span></div>
               <div class="kv-row"><span class="k">主站数据库</span><span class="v">仅保存脱敏文件名、字数、指标摘要、命中片段摘录、订单与审计记录；<b>不保存论文原文与完整检测文本副本</b></span></div>
               <div class="kv-row"><span class="k">检测报告</span><span class="v">在“我的记录”中保留，默认报告保留期 ${esc(retention)} 天；用户可随时手动删除</span></div>
@@ -164,7 +165,7 @@ export async function renderPrivacy(app) {
             <a class="alert-row" href="#/records" style="color:inherit">${icon('fileCheck')}<div style="flex:1"><b style="font-size:13px">我的检测记录</b></div>${icon('chevronRight')}</a>
             <a class="alert-row" href="#/home" style="color:inherit">${icon('home')}<div style="flex:1"><b style="font-size:13px">返回检测工作台</b></div>${icon('chevronRight')}</a>
           </div>
-          <div class="tiny mt-12">支付网关：${state.paymentGateway === 'mock' ? '演示支付模式（Mock）' : esc(state.paymentGateway || '—')} · 服务版本 ${esc(state.health?.version || '1.1.0')}</div>
+          <div class="tiny mt-12">支付网关：${state.paymentGateway === 'mock' ? '演示支付模式（Mock）' : esc(state.paymentGateway || '—')} · 服务版本 ${esc(state.health?.version || '1.3.0')}</div>
         </section>
       </aside>
     </div>

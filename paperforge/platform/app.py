@@ -32,6 +32,7 @@ from ..profile import get_builtin_profile, list_builtin_profiles, normalize_prof
 from ..providers.paperpass import MockPaperPassProvider, PaperPassClient, PaperPassError, assert_no_cnki
 from ..providers.payments import MockPaymentGateway, PaymentGateway, PaymentGatewayError, build_payment_gateway
 from ..report import render_check_docx, render_check_html, render_check_md, render_check_pdf
+from ..preflight import preflight_document
 from ..rewrite import RewriteError, build_llm_from_env, rewrite_docx, rewrite_text
 from ..text import DocumentParseError, mask_filename, parse_document
 from ..tiers import normalize_tier, premium_on_sale
@@ -594,6 +595,35 @@ def create_app(
     @app.get("/api/privacy")
     def privacy_public(request: Request):
         return public_privacy_payload(_st(request))
+
+    @app.post("/api/preflight/upload")
+    async def preflight_upload(request: Request):
+        """免费论文体检：结构与引用规范预检（仅内存解析，不保存原文、不创建任务）。"""
+        s = _st(request)
+        fields, files = await read_multipart(request, s.settings.max_upload_bytes + 2 * 1024 * 1024)
+        info = file_one(files, "file")
+        if info is None:
+            raise bad_request("请上传论文文件（multipart 字段名 file）", "file_required")
+        data = info.get("data") or b""
+        if not data:
+            raise bad_request("上传文件为空", "empty_file")
+        if len(data) > s.settings.max_upload_bytes:
+            raise ServiceError(f"文件超过大小上限（{s.settings.max_upload_mb} MB）", 413, "file_too_large")
+        filename = info.get("filename") or "document.docx"
+        try:
+            report = preflight_document(data, filename, max_bytes=s.settings.max_upload_bytes)
+        except DocumentParseError as exc:
+            raise ServiceError(f"文档解析失败：{exc}", 400, "document_parse_error") from exc
+        except Exception as exc:
+            raise ServiceError("文档解析失败，请确认上传的是有效的 .docx / .pdf / .txt / .md 文件", 400, "document_parse_error") from exc
+        fmt = (field_one(fields, "format") or "json").strip().lower()
+        if fmt in {"md", "markdown"}:
+            return Response(
+                content=report["markdown"],
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="paperforge-preflight.md"'},
+            )
+        return report
 
     @app.get("/api/pricing")
     def pricing_public(request: Request):

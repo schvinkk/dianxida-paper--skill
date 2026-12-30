@@ -61,3 +61,19 @@ def test_format_wizard_supports_profile_parse_preflight_and_word_output():
     ):
         assert token in fmt, f"format.js 缺少 {token}"
     assert "paperDiagram" in fmt and "三线表" in fmt
+
+
+def test_preflight_is_wired_as_public_entry_across_web():
+    app_js = _read("js/app.js")
+    layout = _read("js/layout.js")
+    home = _read("js/pages/home.js")
+    pf = _read("js/pages/preflight.js")
+    css = _read("styles.css")
+    assert "renderPreflight" in app_js and "case 'preflight'" in app_js
+    assert "#/preflight" in layout and "论文体检" in layout and "体检" in layout
+    assert "#/preflight" in home and "免费论文体检" in home
+    # 论文体检为公开接口，页面不应在提交时强制登录
+    assert "/api/preflight/upload" in pf and "auth: false" in pf
+    for token in ("pf-dropzone", "pf-file", "pf-submit", "pf-score-ring", "pf-action-list"):
+        assert token in pf, f"preflight.js 缺少 {token}"
+    assert ".pf-score-panel" in css and ".pf-action-list" in css

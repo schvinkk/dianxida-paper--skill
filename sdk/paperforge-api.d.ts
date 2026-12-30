@@ -62,6 +62,46 @@ export interface AuthResponse {
   [key: string]: unknown;
 }
 
+export interface PreflightDimension {
+  key: 'structure' | 'citations' | 'writing' | 'compliance' | string;
+  label: string;
+  score: number;
+  max: number;
+  summary: string;
+}
+
+export interface PreflightAction {
+  priority: number;
+  severity: 'high' | 'medium' | 'low' | string;
+  title: string;
+  detail: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
+
+export interface PreflightReport {
+  engineVersion: string;
+  generatedAt: string;
+  file: { name: string; format: string; wordCount: number; charCount: number; paragraphCount: number; pageCount: number | null; titleHint: string };
+  score: number;
+  grade: string;
+  summary: string;
+  dimensions: PreflightDimension[];
+  structure: {
+    score: number; max: number; presentCount: number; expectedCount: number; headingCount: number;
+    sections: Array<{ key: string; label: string; required: boolean; found: boolean; heading: string; chars: number }>;
+    missing: Array<{ key: string; label: string; required: boolean; hint: string }>;
+    outline: Array<{ level: number; title: string; wordCount: number }>;
+  };
+  citations: Record<string, any>;
+  writing: Record<string, any>;
+  compliance: Record<string, any>;
+  actions: PreflightAction[];
+  disclaimer: string;
+  markdown: string;
+  [key: string]: any;
+}
+
 export interface UploadCheckOptions {
   checkTypes?: CheckType[] | string;
   libraryId?: number | string;
@@ -148,6 +188,10 @@ export class PaperForgeClient {
   login(input: { email: string; password: string }): Promise<AuthResponse>;
   logout(): void;
   me(): Promise<AuthUser | { user: AuthUser }>;
+
+  // 免费论文体检（公开接口）
+  preflight(file: Blob, options?: { fileName?: string }): Promise<PreflightReport>;
+  preflightReportMarkdown(file: Blob, options?: { fileName?: string }): Promise<BinaryResponse>;
 
   // 查重检测
   uploadCheck(file: Blob, options?: UploadCheckOptions): Promise<UploadCheckResponse>;

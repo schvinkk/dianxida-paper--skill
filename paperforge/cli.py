@@ -3,6 +3,7 @@
 子命令覆盖：
 - serve / doctor / version
 - check：论文多引擎检测（PaperPass 演示或真实上游 / 公开学术源 / 自建库 / AIGC）
+- preflight：免费论文体检（结构 / 引用 / 行文 / 占位符，本地离线）
 - library check：自建库纵向查重与横向互查（离线本地文件，不依赖数据库）
 - rewrite：文本 / Word 辅助改写（保留数字、引用与专有名词）
 - format：学校规则排版（内置 dxat / generic 或自定义规则 JSON）
@@ -26,6 +27,7 @@ from .formatting.formatter import FormatError, format_docx
 from .profile import get_builtin_profile, list_builtin_profiles, load_profile, normalize_profile, parse_requirements_docx
 from .providers.paperpass import PaperPassError, build_paperpass_provider
 from .report import build_batch_summary, build_check_summary, render_check_docx, render_check_html, render_check_md, render_check_pdf
+from .preflight import preflight_document
 from .rewrite import RewriteError, rewrite_docx, rewrite_text
 from .similarity import SimilarityEngine, SourceDocument
 from .text import DocumentParseError, mask_filename, parse_document
@@ -685,6 +687,31 @@ def _add_report_outputs(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out-dir", help="批量输出目录：自动生成 HTML/MD/PDF/DOCX/JSON")
 
 
+def _run_preflight(args) -> int:
+    p = Path(args.file)
+    if not p.is_file():
+        raise DocumentParseError(f"文件不存在：{p}")
+    report = preflight_document(p.read_bytes(), p.name)
+    if args.json:
+        _write_json_file(args.json, report)
+    if args.md:
+        _write_bytes(args.md, report["markdown"].encode("utf-8"))
+    if args.json_stdout:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    f = report["file"]
+    print(f"论文体检：{f['name']}（{f['format']}，约 {f['wordCount']} 字）")
+    print(f"综合得分：{report['score']}/100（{report['grade']}）")
+    for d in report["dimensions"]:
+        print(f"  - {d['label']}：{d['score']:g}/{d['max']}（{d['summary']}）")
+    print("优先修改清单：")
+    for a in report["actions"]:
+        print(f"  {a['priority']}. [{a['severity']}] {a['title']}：{a['detail']}")
+    if not args.no_disclaimer:
+        print(f"\n{report['disclaimer']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="paperforge", description=f"{__product_name__} 命令行工具（排版 / 查重 / AIGC 预检 / 辅助改写）")
     parser.add_argument("--version", action="version", version=f"{__product_name__} {__version__}")
@@ -716,6 +743,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--fail-on-risk", action="store_true", help="额外输出 RISK_LEVEL=low/medium/high，便于脚本判断")
     _add_report_outputs(p_check)
     p_check.set_defaults(func=_run_check)
+
+    p_pre = sub.add_parser("preflight", help="免费论文体检（结构 / 引用 / 行文 / 占位符，本地离线）")
+    p_pre.add_argument("file", help="待体检文档（.docx / .pdf / .txt / .md）")
+    p_pre.add_argument("--json", help="输出完整体检 JSON 路径")
+    p_pre.add_argument("--md", help="输出 Markdown 体检报告路径")
+    p_pre.add_argument("--json-stdout", action="store_true", help="将完整体检 JSON 打印到标准输出")
+    p_pre.add_argument("--no-disclaimer", action="store_true", help="终端摘要不打印免责声明")
+    p_pre.set_defaults(func=_run_preflight)
 
     p_lib = sub.add_parser("library", help="自建库互查（本地文件离线模式）")
     lib_sub = p_lib.add_subparsers(dest="profile_action", required=True)

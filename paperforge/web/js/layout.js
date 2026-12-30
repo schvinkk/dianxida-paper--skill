@@ -5,6 +5,7 @@ import { esc, toast } from './ui.js';
 
 const NAV = [
   { group: '工作台', items: [
+    { key: 'preflight', label: '论文体检', href: '#/preflight', icon: 'clipboardCheck', badge: '免费' },
     { key: 'home', label: '检测工作台', href: '#/home', icon: 'home' },
     { key: 'records', label: '我的记录', href: '#/records', icon: 'fileCheck' },
   ]},
@@ -36,7 +37,7 @@ export function sidebarHtml(active) {
     return `<div class="nav-group">
       <div class="nav-label">${esc(g.group)}</div>
       ${items.map((it) => `<a class="nav-item ${isActive(active, it.key) ? 'active' : ''}" href="${it.href}">
-        ${icon(it.icon)}<span>${esc(it.label)}</span>${it.key === 'admin' ? '<span class="nav-badge">Admin</span>' : ''}
+        ${icon(it.icon)}<span>${esc(it.label)}</span>${it.badge ? `<span class="nav-badge nav-badge-free">${esc(it.badge)}</span>` : it.key === 'admin' ? '<span class="nav-badge">Admin</span>' : ''}
       </a>`).join('')}
     </div>`;
   }).join('');
@@ -48,7 +49,7 @@ export function sidebarHtml(active) {
     ${groups}
     <div class="sidebar-footer">
       <div class="side-trust-card">${icon('shield')}<div><b style="color:var(--ink-2)">原文不落盘</b><br>上传文件仅内存解析，不接知网，检测失败自动退款。</div></div>
-      <div class="sidebar-meta"><span>v${esc(state.health?.version || '1.2.0')}</span><span>${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</span></div>
+      <div class="sidebar-meta"><span>v${esc(state.health?.version || '1.3.0')}</span><span>${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</span></div>
       <a href="/api/docs" target="_blank" rel="noopener">OpenAPI 接口文档 ↗</a>
     </div>`;
 }
@@ -76,6 +77,7 @@ export function mountShell(app, { active = 'home', title = '', subtitle = '', sh
       <main class="content" id="main-content"></main>
     </div>
     <nav class="mobile-tabbar" aria-label="快捷导航">
+      <a class="${mobileActive('preflight')}" href="#/preflight">${icon('clipboardCheck')}<span>体检</span></a>
       <a class="${mobileActive('home')}" href="#/home">${icon('home')}<span>检测</span></a>
       <a class="${mobileActive('format')}" href="#/format">${icon('layout')}<span>排版</span></a>
       <a class="${mobileActive('rewrite')}" href="#/rewrite">${icon('edit')}<span>改写</span></a>

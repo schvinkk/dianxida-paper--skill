@@ -31,6 +31,7 @@ const { token } = await pf.login({ email: 'user@example.com', password: '*******
 import { PaperForgeClient, PaperForgeError, type UploadCheckResponse, type ReportFormat } from './sdk/paperforge-api';
 
 const pf = new PaperForgeClient({ baseUrl: 'https://paper.example.com' });
+const preflight = await pf.preflight(file); // 免费论文体检，无需登录
 const up: UploadCheckResponse = await pf.uploadCheck(file, { checkTypes: ['paperpass', 'aigc'] });
 const fmt: ReportFormat = 'docx'; // html | md | pdf | docx | json
 const res = await pf.downloadReport(up.taskId, fmt);
@@ -67,7 +68,7 @@ if (payload.reportStatus === 'completed') {
 
 | 分组 | 方法 |
 | --- | --- |
-| 公共/认证 | `health()` `privacyPolicy()` `pricing()` `register()` `login()` `logout()` `me()` `setToken()` `isLoggedIn()` |
+| 公共/认证 | `health()` `privacyPolicy()` `pricing()` `preflight(file)` `preflightReportMarkdown(file)` `register()` `login()` `logout()` `me()` `setToken()` `isLoggedIn()` |
 | 检测/报告 | `uploadCheck(file, opts)` `payCheckOrder(taskId, payMethod)` `getReport(taskId)` `downloadReport(taskId, fmt)`（`html`/`md`/`pdf`/`docx`/`json`） `waitForReport(taskId, opts)` `deleteTask(taskId)` `listTasks()` `listOrders()` `getOrder()` `payOrder()` `mockPay()` |
 | 辅助改写 | `rewriteText({text, mode, orderNo?})` `rewriteDocx(file, {mode, orderNo?})`（返回 `{blob, filename, report}`，`report` 来自 `X-PaperForge-Rewrite-Report`） |
 | 排版 | `listProfiles()` `parseRequirement(file)` `formatDocx(file, opts)`（返回 Word 文件） `formatDryRun(file, opts)`（返回预检报告 JSON） |
@@ -107,6 +108,6 @@ node --test sdk/paperforge-api.test.mjs
 # 或在 sdk/ 目录：npm test
 ```
 
-测试覆盖认证头、公开接口不携带令牌、错误映射、FormData 字段（`checkTypes`/`libraryId`/`addToLibrary`/`files`/`mode`/`profileJson`/`dryRun`）、轮询报告、报告下载（含 `docx`）文件名解析、Word 改写响应头解析与后台 multipart 提交。
+测试覆盖认证头、公开接口（论文体检 preflight）不携带令牌、错误映射、FormData 字段（`checkTypes`/`libraryId`/`addToLibrary`/`files`/`mode`/`profileJson`/`dryRun`）、轮询报告、报告下载（含 `docx`）文件名解析、Word 改写响应头解析与后台 multipart 提交。
 
 网站接入的完整流程、Nginx 反向代理与前后端分工见 [`docs/INTEGRATION.md`](../docs/INTEGRATION.md)。

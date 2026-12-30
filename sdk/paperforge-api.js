@@ -1,5 +1,5 @@
 /*!
- * PaperForge 论文工坊 JavaScript SDK v1.2.0
+ * PaperForge 论文工坊 JavaScript SDK v1.3.0
  * 支持浏览器（window.PaperForge.PaperForgeClient）与 Node.js（require('./paperforge-api.js')）。
  * 零依赖，基于原生 fetch / FormData / Blob。
  */
@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
 
   class PaperForgeError extends Error {
     constructor(message, { status = 0, code = '', detail = '', payload = null, url = '' } = {}) {
@@ -217,6 +217,29 @@
 
     /** 兼容别名：按检测项列表创建任务 */
     createCheck(file, options = {}) { return this.uploadCheck(file, options); }
+
+    /**
+     * 免费论文体检：结构与引用规范预检（公开接口，无需登录，仅内存解析不入库）。
+     * @param {File|Blob} file 论文文件（.docx/.pdf/.txt/.md）
+     * @param {object} [options]
+     * @param {string} [options.fileName]
+     * @returns {Promise<object>} 体检 JSON 报告（含 markdown 字段）
+     */
+    preflight(file, { fileName = '' } = {}) {
+      const form = new FormData();
+      if (fileName) form.append('file', file, fileName);
+      else form.append('file', file, (file && file.name) || 'paper.docx');
+      return this.request('POST', '/api/preflight/upload', { form, auth: false });
+    }
+
+    /** 免费论文体检：直接下载 Markdown 体检报告（Blob） */
+    preflightReportMarkdown(file, { fileName = '' } = {}) {
+      const form = new FormData();
+      if (fileName) form.append('file', file, fileName);
+      else form.append('file', file, (file && file.name) || 'paper.docx');
+      form.append('format', 'md');
+      return this.request('POST', '/api/preflight/upload', { form, auth: false, raw: true, fallbackFilename: 'paperforge-preflight.md' });
+    }
 
     payCheckOrder(taskId, payMethod) {
       const body = payMethod ? { payMethod } : {};
