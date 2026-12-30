@@ -14,6 +14,7 @@
 - **standard 分层毛利口径**：`upstream_cost_cents`、`margin`、`margin_summary` 按 `tier` 区分，standard 档本地查重 / AIGC 引擎不计第三方成本，修复 `test_margin_standard_is_pure_profit`。
 - **premium 档测试可注入**：`premium_is_live()` 识别测试/二次开发注入的 `paperpass_override`，生产环境未配置上游时仍拒绝售卖 premium。
 - 同步 `docs/openapi.json`、版本号（1.1.1）与 SDK 资产。
+- 固定 `fastapi==0.116.0`：新版 FastAPI 会改变自动生成的 422 校验错误 Schema，导致 OpenAPI 契约快照在 CI 全新安装环境中漂移；固定版本保证任意环境构建结果一致。
 
 ## [Unreleased]
 
