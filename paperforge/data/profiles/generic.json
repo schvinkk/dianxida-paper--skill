@@ -1,0 +1,282 @@
+{
+  "id": "generic",
+  "name": "通用中文学位论文规范",
+  "school": "通用模板",
+  "version": "1.0",
+  "description": "通用中文学位论文基础规范（A4、常用字体字号、三线表、目录域、可分节页眉页脚）。可在后台或 CLI 基于学校要求文档生成自定义规则。",
+  "page": {
+    "width_twips": 11906,
+    "height_twips": 16838,
+    "margin_top_cm": 2.5,
+    "margin_bottom_cm": 2.5,
+    "margin_left_cm": 2.5,
+    "margin_right_cm": 2.5,
+    "header_cm": 1.5,
+    "footer_cm": 1.75,
+    "line_spacing": 1.25,
+    "duplex": true
+  },
+  "fonts": {
+    "body_east": "宋体",
+    "heading_east": "黑体",
+    "latin": "Times New Roman"
+  },
+  "styles": {
+    "body": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "heading1": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "heading2": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 14,
+      "bold": true,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 0
+    },
+    "heading3": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": true,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "abstract_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "abstract_en_title": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "abstract_body": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "abstract_en_body": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    },
+    "toc1": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc2": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 2,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "toc3": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 4,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "header": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center",
+      "border_bottom": true
+    },
+    "footer": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center"
+    },
+    "caption": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 12,
+      "bold": false,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 3,
+      "space_after_pt": 3
+    },
+    "table": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.0,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "reference": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 10.5,
+      "bold": false,
+      "align": "both",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "cover_school": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 22,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 12
+    },
+    "cover_title": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 6
+    },
+    "cover_en_title": {
+      "font": "Times New Roman",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 6,
+      "space_after_pt": 6
+    },
+    "cover_info": {
+      "font": "宋体",
+      "latin": "Times New Roman",
+      "size_pt": 14,
+      "bold": false,
+      "align": "left",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 0,
+      "space_after_pt": 0
+    },
+    "declaration_title": {
+      "font": "黑体",
+      "latin": "Times New Roman",
+      "size_pt": 16,
+      "bold": true,
+      "align": "center",
+      "first_line_chars": 0,
+      "line_spacing": 1.25,
+      "space_before_pt": 12,
+      "space_after_pt": 6
+    }
+  },
+  "options": {
+    "toc_levels": 3,
+    "header_strip_number_prefix": true,
+    "header_include_on_front": false,
+    "page_number_front": "upperRoman",
+    "page_number_body": "decimal",
+    "three_line_tables": true,
+    "max_heading_length": 60
+  },
+  "cover": {
+    "school_name": "学位论文",
+    "fields": ["学院", "专业", "班级", "姓名", "学号", "指导教师", "起止日期"]
+  },
+  "special_headings": {
+    "abstract_cn": ["摘要"],
+    "abstract_en": ["Abstract"],
+    "toc": ["目录"],
+    "references": ["参考文献"],
+    "acknowledgements": ["致谢"],
+    "appendix": ["附录"]
+  }
+}

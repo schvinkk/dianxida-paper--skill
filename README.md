@@ -1,0 +1,289 @@
+# PaperForge 论文工坊
+
+> 论文排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 可商用计费平台
+> **一个仓库，五种形态：AI Agent Skill / CLI / Web 工作台 / HTTP API / JavaScript SDK**
+
+[![CI](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
+
+![PaperForge 论文工坊横幅](docs/assets/banner.png)
+
+## 界面实拍
+
+| 工作台首页 · 检测与排版入口 | 自建库纵横互查 |
+| --- | --- |
+| ![首页](docs/assets/home.png) | ![自建库互查](docs/assets/libraries.png) |
+| **辅助改写 · 文本 / Word 三档模式** | **学校规则排版 · 内置与上传规则** |
+| ![辅助改写](docs/assets/rewrite.png) | ![学校规则排版](docs/assets/format.png) |
+
+<sub>真实运行界面截图（v1.1.0 本地服务，1440×900 视口，已登录演示账号）。</sub>
+
+PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则），同时补齐了从**上传 → 检测 → 支付 → 报告 → 后台管理 → 隐私合规**的完整商业闭环，可直接作为论文工具站/小程序/公众号/企业内部系统的后端与工作台使用。
+
+> **合规底线（全文通用）**：不接入知网或任何声称知网 API 的渠道；不提供“AI 代写”；不承诺“保证通过查重/降 AI 率”；报告为提交前自查参考，不等同于学校或官方检测机构结论。PaperPass 上游限价 **1.4 元/千字**，后台售价低于限价会被拒绝保存/下单。
+
+---
+
+## 五种形态
+
+| 形态 | 入口 | 适用场景 |
+| --- | --- | --- |
+| AI Agent Skill | [`SKILL.md`](SKILL.md)、[`paperforge-skill.zip`](paperforge-skill.zip) | 接入支持 Markdown Skill 的 AI 客户端（Claude / GPT / Cursor / QoderWork 等） |
+| 命令行 CLI | `paperforge`（`python -m paperforge`） | 本地离线查重、排版、改写、报告导出，无需启动服务 |
+| Web 工作台 | `http://127.0.0.1:8000/` | 学生端上传/支付/报告/记录/自建库；管理端 `/admin` 运营后台 |
+| HTTP API | `/api/*`，交互文档 `/api/docs` | 网站/小程序/APP 接入，完整 REST + OpenAPI |
+| JavaScript SDK | [`sdk/paperforge-api.js`](sdk/paperforge-api.js) + [`paperforge-api.d.ts`](sdk/paperforge-api.d.ts) | 浏览器 `<script>`、Node.js 或 TypeScript，零依赖调用全部接口；附 [`docs/INTEGRATION.md`](docs/INTEGRATION.md) 网站接入指南 |
+
+另提供 `Dockerfile` / `docker-compose.yml` / GitHub Actions CI，一条命令即可部署或做二次开发。
+
+### 浏览器 / 边缘端引擎（`web-engine/`，无需 Python 后端）
+
+Python 版核心算法的零依赖 JavaScript 同构实现，同一套算法跑在浏览器、Node.js 与 Cloudflare Worker 上：不用部署 FastAPI，网页端也能直接做 **自建库互查 / 批次横向互查 / AIGC 疑似度预检 / 辅助改写 / 报告导出（含 .docx）**，且原文本地处理、不出本机。
+
+```js
+import { runCheck, rewriteTextLocal, extractDocxParagraphs } from "./web-engine/index.js";
+const paras = await extractDocxParagraphs(new Uint8Array(await file.arrayBuffer()));
+const out = runCheck({ text: paras.join("\n"), library: [{ id: "d1", title: "2022 届", text: "……" }] });
+console.log(out.library.similarity, out.library.fragments, out.aigc.score);
+```
+
+- 与 Python 版同口径：k=13 字符 n-gram、最小命中 16 字、AIGC 启发式 2.0 的 9 类信号、改写保护规则一致。
+- 指纹哈希改用 64 位 FNV-1a（浏览器无同步 BLAKE2）；不含 PDF 解析与需要服务端密钥的外部通道。
+- 测试：`node --test web-engine/test/engine.test.mjs`（17 项）。详见 [`web-engine/README.md`](web-engine/README.md)。
+
+---
+
+## 版本分层：standard / premium
+
+两档能力用同一套引擎与价格表，区别只在「检测项属于哪一档」：
+
+| 项目 | standard | premium |
+| --- | --- | --- |
+| 查重 | 公开学术源（OpenAlex / Crossref / Semantic Scholar） | PaperPass 公共库 |
+| AIGC | 本地启发式 2.0 | 第三方 AIGC 接口 |
+| 降重 | 本地规则改写 | 外部改写服务 |
+| 自建库互检 · 学校规则排版 | ✅ | ✅ |
+
+- `GET /api/pricing` 新增 `tiers` 块（版本元信息 + SKU + 组合包）；
+- `POST /api/check/upload` 接受 `tier=standard | premium`，跨档的检测项会被 `422 tier_not_allowed` 拦下；
+- `premium_on_sale()`：只有上游接通（`paperpass_mode=http`）时 `premium` 才 `onSale=true`，否则接口报 `403 premium_not_on_sale`。
+
+详见 [`docs/TIERS.md`](docs/TIERS.md)。
+
+## 核心能力
+
+### 1. 四线检测引擎（可任意组合，3 项及以上自动 9 折/10 折按后台配置）
+
+- **PaperPass 公共库代理（`paperpass`）**：按千字计费，后台配置上游地址/令牌/回调密钥（加密存储），Mock 演示模式可完整走通支付闭环；后台强制校验售价不低于 **1.4 元/千字** 限价；明确提示“演示模式非真实 PaperPass”“生产须披露上游留存规则”。
+- **公开学术源预检（`academic`）**：并发查询 OpenAlex / Crossref / Semantic Scholar，仅比对题录与摘要，逐源返回状态与降级提示，不替代全库查重。
+- **自建库互查（`private`）**：字符 n-gram 指纹 + 精确区间高亮，本地确定性算法；支持**纵向查重**（逐篇对照库内文档）与**横向互查**（同学论文两两比对，输出相似文档对/每篇最高相似度/命中片段）；默认不入库，仅主动勾选或管理员导入的文档保存全文；按内容哈希去重；支持成员/角色管理、按篇计费与班级套餐（默认 ¥150 / 50 次）。
+- **AIGC 疑似度预检（`aigc`）**：可解释本地启发式 2.0（模板连接词、过渡词密度、句长分布、Burstiness、词汇丰富度、段落均匀度、证据/引用密度等 9 类信号）+ 可选外部服务；外部失败自动回退并显式标注，给出疑似度、风险分级、逐段原因与修改建议。
+- **报告导出**：HTML / Markdown / PDF / **Word（.docx，可编辑，含高亮片段与页码）** / JSON 五种格式，Web、API、CLI、SDK 全形态一致。
+- **上传安全**：按扩展名与文件魔数/内部结构校验；docx 防护压缩炸弹、过多条目与 XML 实体；支持 UTF-16 BOM 文本；加密/损坏/扫描 PDF 明确提示。
+
+### 2. 学校规则排版
+
+- 内置 **滇西应用技术大学（dxat）** 与 **通用中文学位论文（generic）** 两套规则 JSON，可后台可视化新增/编辑/删除/公开自定义规则。
+- 上传学校格式要求 `.docx` → 自动解析页面设置、字体字号、行距、标题规范等并输出**解析证据**，供人工复核后使用。
+- 动态样式 ID、分节与页眉、域代码目录、封面、页码格式、三线表、题注/参考文献识别；**原文逐段指纹校验不被修改**；输出预检报告（8 项校验 + 提醒）。
+- 排版后可在 Word/WPS 打开并允许更新域刷新目录页码。
+
+### 3. 辅助改写（语言润色）
+
+- 文本与 Word 两种入口，三档模式 `light / balanced / deep`；只改表达，**保护数字、单位、引用标注、引号内容、网址邮箱、英文术语与公式**；Word 改写跳过标题、题注、目录、参考文献、表格、图片、公式、页眉页脚。
+- 计费订单闭环：未支付 402 → 支付后凭 `orderNo` 恢复（原文与模式必须一致）→ 成功后消费订单；失败不消费；重复使用 409。
+- 可选 LLM 润色（OpenAI 兼容接口），模型丢失受保护片段时自动回退本地规则。
+
+### 4. 商业平台闭环
+
+- 用户注册/登录（PBKDF2-SHA256 密码哈希、HMAC-SHA256 访问令牌）、登录限流、角色（user/admin）。
+- 公开价目 `/api/pricing`；订单状态 `pending → paid → completed / failed / refunded / cancelled`；订单号 `PF...`；订单携带 `meta` 支付参数（payUrl / qrText / payMethod）。
+- 支付网关：**Mock（演示）**、**易支付 EPay**、**微信支付 v3 Native**、**支付宝当面付**；回调统一走 `/api/payments/{provider}/notify`，验签 + 幂等事件 + 订单状态核对。
+- 退款：检测项失败自动按项净额退款、任务过期/全失败自动退款、后台支持全额/部分退款；班级套餐次数自动退回；所有资金操作写审计日志。
+- 管理后台（8 个标签页）：运营总览、价格与限价、订单与退款、检测任务（失败重试）、排版规则、上游配置（加密保存 + 连通性测试）、隐私开关与清理、投诉与支持（用户/自建库/审计）。
+
+### 5. 隐私与合规（按需求文档硬约束实现）
+
+- 原文字节只在请求内存中解析，**不落盘**；待支付/排队原文放进程内 TTL 缓存（默认 300 秒），检测完成或失败立即清除；服务重启即清空。
+- 主站数据库**不保存原文字节**；报告只保存指标摘要与命中片段摘录，不保存全文。
+- 自建库仅保存用户**主动导入/勾选入库**的文档全文，用于授权成员互查；文档列表接口不返回全文。
+- 日志脱敏（不打印正文/令牌/密钥）；上游密钥使用 Fernet 对称加密存库，接口只返回掩码。
+- 用户可在“我的记录”删除检测任务与报告；隐私说明页公开数据处理规则、保留期、投诉入口；管理员可调 TTL/报告保留天数/关闭用户主动入库，并一键清理过期缓存。
+- 详见 [`docs/PRIVACY_AND_COMPLIANCE.md`](docs/PRIVACY_AND_COMPLIANCE.md)。
+
+---
+
+## 快速开始
+
+### 本地一键启动（Python 3.10+）
+
+```bash
+git clone https://github.com/schvinkk/paperforge.git
+cd paperforge
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+paperforge serve --host 127.0.0.1 --port 8000
+```
+
+打开 <http://127.0.0.1:8000/>：
+- 演示模式默认管理员：`admin@paperforge.local` / `Admin@123456`（**生产必须用环境变量 `PAPERFORGE_ADMIN_PASSWORD` 修改**）
+- 默认支付网关 `mock`、PaperPass `mock`（仅演示，不代表真实结果）
+
+### Docker Compose 部署
+
+```bash
+cp .env.example .env    # 修改 PAPERFORGE_SECRET_KEY / PAPERFORGE_ADMIN_PASSWORD / 支付与 PaperPass 配置
+docker compose up -d --build
+curl http://127.0.0.1:8000/api/health
+```
+
+生产部署、HTTPS 反向代理、支付/PaperPass 接入与安全清单见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
+
+### 环境自检
+
+```bash
+paperforge doctor
+```
+
+会检查依赖完整性、数据目录、当前 PaperPass/支付模式，并提醒默认密钥/默认管理员密码/Mock 模式等风险。
+
+---
+
+## CLI 用法（离线可用）
+
+```bash
+# 多引擎检测并导出 HTML / Markdown / PDF / Word / JSON 报告
+paperforge check 我的论文.docx --types paperpass,aigc,private --library-dir ./往届论文库 --out-dir ./out
+
+# 公开学术源预检（联网查询 OpenAlex / Crossref / Semantic Scholar）
+paperforge check 我的论文.pdf --types academic,aigc --html report.html --pdf report.pdf --docx report.docx
+
+# 自建库纵向查重 / 横向互查
+paperforge library check --mode vertical --file 待查论文.docx --library-dir ./往届库 --json vertical.json
+paperforge library check --mode horizontal --file 同学A.docx --file 同学B.docx --file 同学C.docx --pdf pairs.pdf
+
+# 辅助改写（文本打印到 stdout；Word 输出新文件）
+paperforge rewrite --text "综上所述，……2024年增长12.5%[1]。" --mode deep
+paperforge rewrite 我的论文.docx --mode balanced -o 我的论文_改写.docx --report-json rewrite.json
+
+# 学校规则排版（预检 / 生成 / 自定义规则）
+paperforge format 毕业论文.docx --profile dxat --dry-run
+paperforge format 毕业论文.docx --profile dxat --meta 姓名=张三 --meta 学号=20260001 -o 排版后.docx
+paperforge profile parse-requirements 学校格式要求.docx -o my_school.json
+paperforge format 毕业论文.docx --profile-file my_school.json -o 排版后.docx
+
+# 将已保存 JSON 重新渲染报告
+paperforge report --result out/我的论文_结果.json --html re.html --pdf re.pdf --docx re.docx
+```
+
+常用子命令：`serve` `doctor` `check` `library check` `rewrite` `format` `profile list|show|validate|parse-requirements` `report`。全部支持 `--help`。
+
+---
+
+## Web 工作台
+
+- 学生端：`/#/home` 上传首页与检测类型/价格预估 → `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 双/四维报告与 HTML/MD/PDF/**Word**/JSON 下载 → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口与文档/批量互查/成员/套餐/设置 → `/#/rewrite` 辅助改写（文本/Word）→ `/#/format` 排版与规则解析 → `/#/privacy` 隐私说明与投诉。
+- 管理后台：`/#/admin`（需管理员登录），含运营总览、价格与限价提醒、订单/退款、任务重试、排版规则 CRUD、上游配置与测试、隐私开关与清理、投诉/用户/自建库/审计。
+- 前端为**零构建、零第三方 JS 依赖**的原生 SPA（`paperforge/web/`），由后端直接托管，Docker/单进程即可运行。
+
+---
+
+## JavaScript SDK
+
+```html
+<script src="/assets/js/paperforge-api.js"></script>
+<script>
+  const pf = new PaperForge.PaperForgeClient({ baseUrl: location.origin });
+  // 登录（或 setToken）
+  await pf.login({ email: 'user@example.com', password: '********' });
+  const pricing = await pf.pricing();
+  const up = await pf.uploadCheck(fileInput.files[0], { checkTypes: ['paperpass', 'academic', 'aigc'] });
+  if (up.requiresPayment) {
+    const pay = await pf.payOrder(up.orderNo, 'wechat'); // 返回支付参数
+    // 演示模式可直接 await pf.mockPay(up.orderNo)
+  }
+  const result = await pf.waitForReport(up.taskId);
+  const word = await pf.downloadReport(up.taskId, 'docx'); // html | md | pdf | docx | json
+  PaperForge.saveBlob(word.blob, word.filename);
+</script>
+```
+
+Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。自带 TypeScript 类型声明 `sdk/paperforge-api.d.ts` 与 `sdk/package.json`，方法覆盖认证、检测、支付、报告、改写、排版、自建库、投诉与全部后台接口；运行 `node --test sdk/paperforge-api.test.mjs` 验证。网站接入请直接看 [`docs/INTEGRATION.md`](docs/INTEGRATION.md)，SDK 细节见 [`sdk/README.md`](sdk/README.md)。
+
+---
+
+## 默认价目（后台可调，单位：分）
+
+| 检测项 | 默认售价 | 说明 |
+| --- | --- | --- |
+| PaperPass 公共库 | 200 分 / 千字（¥2.00） | 限价下限 140 分 / 千字（¥1.40），低于限价拒绝保存与下单 |
+| 公开学术源预检 | 50 分 / 千字（¥0.50） | 仅题录/摘要比对 |
+| 自建库互查 | 250 分 / 篇（¥2.50） | 纵向/横向按篇；班级套餐 ¥150 / 50 次 |
+| AIGC 疑似度预检 | 80 分 / 千字（¥0.80） | 可解释启发式 / 外部服务 |
+| 辅助改写 | 200 分 / 千字（¥2.00） | 文本与 Word |
+| 组合折扣 | 3 项及以上 10% | 后台可配置（0–50%） |
+
+公开接口 `GET /api/pricing` 只暴露售价与组合折扣，不泄露上游成本/限价字段。
+
+---
+
+## 目录结构
+
+```text
+paperforge/                   # Python 包（核心引擎 + 平台 + CLI + 前端 SPA）
+  text.py similarity.py academic.py aigc.py rewrite.py profile.py report.py
+  formatting/formatter.py     # 学校规则排版引擎
+  data/profiles/              # dxat.json / generic.json 内置规则
+  providers/                  # paperpass 公共库代理 + payments 支付网关
+  platform/                   # FastAPI 应用、数据库、服务、缓存、安全、multipart
+  web/                        # 零构建 Web SPA（工作台 + 管理后台）
+  cli.py                      # paperforge 命令行入口
+sdk/                          # 零依赖 JS SDK + TypeScript 类型 + Node 测试
+tests/                        # pytest：核心引擎 / 供应商 / 平台流程 / 自建库与后台 / CLI / 报告与安全 / 文档契约
+docs/                         # 架构、API、OpenAPI 快照、接入指南、部署、验收、隐私合规、许可证
+references/                   # 原 DXAT 排版指南与 OOXML 资料（保留兼容）
+scripts/merge_thesis.py       # 旧版排版脚本（保留兼容；推荐使用 paperforge format）
+SKILL.md + paperforge-skill.zip  # AI Agent Skill 与安装包
+Dockerfile docker-compose.yml .env.example pyproject.toml
+```
+
+---
+
+## 测试
+
+```bash
+# Python：核心引擎 + 平台 + CLI + 报告/安全 + 文档契约（59 项）
+python -m pytest tests -q
+
+# JavaScript SDK（4 项）
+node --test sdk/paperforge-api.test.mjs
+```
+
+CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。
+
+---
+
+## 重要说明与边界
+
+- **Mock 演示**：默认 `PAPERFORGE_PAYMENT_GATEWAY=mock` 与 `PAPERFORGE_PAPERPASS_MODE=mock` 用于无资质环境下完整走通“上传→支付→报告→退款”。切换到真实支付/PaperPass 需自备商户资质、密钥与上游签约，并在正式环境修改所有默认密钥与密码。
+- **不接知网**：代码内置拒绝逻辑，任何上游配置包含“知网/cnki”都会被拒绝。
+- **单进程队列**：任务队列与 TTL 缓存位于进程内，请以 **1 个 worker** 运行（`paperforge serve` / Docker 默认即单 worker）；不要把同一数据库挂到多个进程做轮询消费。需要横向扩展时请引入共享队列/缓存（见架构文档“扩展路线”）。
+- **报告定位**：所有检测结果为提交前自查参考，公开学术源仅比对题录与摘要，AIGC 为疑似度估算；平台不承诺降低 AIGC 率或保证通过任何检测。
+- **许可证**：本项目 MIT；第三方依赖与上游服务条款见 [`docs/LICENSES.md`](docs/LICENSES.md)。旧版排版 Skill 资料见 [`references/`](references/)。
+
+## 文档导航
+
+- [架构设计](docs/ARCHITECTURE.md)
+- [HTTP API 契约](docs/API.md) · [OpenAPI 快照](docs/openapi.json)
+- [网站接入指南](docs/INTEGRATION.md)
+- [部署与运维](docs/DEPLOYMENT.md)
+- [需求验收矩阵](docs/ACCEPTANCE.md)
+- [隐私与合规说明](docs/PRIVACY_AND_COMPLIANCE.md)
+- [第三方许可证与上游条款](docs/LICENSES.md)
+- [变更日志](CHANGELOG.md) · [安全策略](SECURITY.md)
+- [AI Agent Skill 使用说明](SKILL.md) · [JS SDK 说明](sdk/README.md)
+
+## License
+
+[MIT](LICENSE) © 2026 schvinkk

@@ -1,0 +1,319 @@
+/* PaperForge Web Engine · similarity.js
+ * 与 paperforge/similarity.py 同算法的字符 n-gram 指纹引擎：
+ * 指纹集合 → 连续命中 → 区间合并 → 覆盖率；命中片段带原文偏移用于高亮。
+ * 纯本地、确定性，不联网。
+ */
+
+import { normalizeForMatch, origSpan, makeExcerpt, estimateCitationRate } from "./text.js";
+
+export const DEFAULT_K = 13;
+export const DEFAULT_MIN_MATCH_CHARS = 16;
+export const MAX_FRAGMENTS = 60;
+
+const MASK64 = (1n << 64n) - 1n;
+const FNV_OFFSET = 0xcbf29ce484222325n;
+const FNV_PRIME = 0x100000001b3n;
+
+/* 64 位 FNV-1a：比 Python 版 blake2b 轻，浏览器/Worker 零依赖；同版本内哈希只在本引擎自比，稳定即可。 */
+function gramHash(str, from, k) {
+  let h = FNV_OFFSET;
+  for (let i = from; i < from + k; i++) {
+    h ^= BigInt(str.charCodeAt(i));
+    h = (h * FNV_PRIME) & MASK64;
+  }
+  return h;
+}
+
+export function gramHashes(norm, k) {
+  const out = [];
+  if (norm.length < k) return out;
+  for (let i = 0; i <= norm.length - k; i++) out.push(gramHash(norm, i, k));
+  return out;
+}
+
+function mergeIntervals(intervals, gap = 0) {
+  if (!intervals.length) return [];
+  const ordered = intervals.slice().sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+  const merged = [[ordered[0][0], ordered[0][1]]];
+  for (let i = 1; i < ordered.length; i++) {
+    const [s, e] = ordered[i];
+    const last = merged[merged.length - 1];
+    if (s <= last[1] + gap) last[1] = Math.max(last[1], e);
+    else merged.push([s, e]);
+  }
+  return merged;
+}
+
+function coveredLength(intervals) {
+  let n = 0;
+  for (const [s, e] of mergeIntervals(intervals)) n += Math.max(0, e - s);
+  return n;
+}
+
+function overlap(aS, aE, bS, bE) {
+  return Math.max(0, Math.min(aE, bE) - Math.max(aS, bS));
+}
+
+const round1 = (x) => Math.round(x * 10) / 10;
+
+export class SimilarityEngine {
+  constructor(k = DEFAULT_K, minMatchChars = DEFAULT_MIN_MATCH_CHARS) {
+    this.k = Math.max(6, Number(k) || DEFAULT_K);
+    this.minMatchChars = Math.max(8, Number(minMatchChars) || DEFAULT_MIN_MATCH_CHARS);
+  }
+
+  /* query 规范化文本中命中 source 指纹的连续区间（左闭右开），已按 gap=4 合并。 */
+  findRunsWithSet(qNorm, sourceGramSet) {
+    const k = this.k;
+    if (qNorm.length < k || sourceGramSet.size === 0) return [];
+    const runs = [];
+    let i = 0;
+    let runStart = -1;
+    const n = qNorm.length - k + 1;
+    for (i = 0; i < n; i++) {
+      const hit = sourceGramSet.has(gramHash(qNorm, i, k));
+      if (hit && runStart < 0) runStart = i;
+      if ((!hit || i === n - 1) && runStart >= 0) {
+        const endIdx = hit ? i : i - 1;
+        const start = runStart;
+        const end = endIdx + k;
+        if (end - start >= this.minMatchChars) runs.push([start, end]);
+        runStart = -1;
+      }
+    }
+    return mergeIntervals(runs, 4);
+  }
+
+  findRuns(qNorm, sourceNorm) {
+    const k = this.k;
+    if (qNorm.length < k || sourceNorm.length < k) return [];
+    return this.findRunsWithSet(qNorm, new Set(gramHashes(sourceNorm, k)));
+  }
+
+  /* 待查文本 vs 一组来源文档（自建库纵向互查）。 */
+  check(queryText, sources, opts = {}) {
+    const maxFragments = opts.maxFragments || MAX_FRAGMENTS;
+    const includeFragments = opts.includeFragments !== false;
+    const qObj = normalizeForMatch(queryText);
+    const qNorm = qObj.norm;
+    const total = qNorm.length;
+    const result = {
+      engine: { algorithm: "char_ngram_fingerprint", k: this.k, minMatchChars: this.minMatchChars },
+      similarity: 0,
+      matchedChars: 0,
+      totalChars: total,
+      citationRate: 0,
+      fragments: [],
+      sources: [],
+      note: "",
+    };
+    if (total === 0 || !sources || !sources.length) {
+      result.note = "自建库为空或没有可比对文本，本次无库内匹配";
+      return result;
+    }
+
+    const perSource = [];
+    const allIntervals = [];
+    for (const src of sources) {
+      const sNorm = src.norm != null ? src.norm : normalizeForMatch(src.text || "").norm;
+      const runs = this.findRuns(qNorm, sNorm);
+      if (!runs.length) continue;
+      const matched = coveredLength(runs);
+      if (matched <= 0) continue;
+      perSource.push({ source: src, runs, matched });
+      for (const r of runs) allIntervals.push(r);
+    }
+
+    if (!perSource.length) {
+      result.note = `在 ${sources.length} 篇库内文档中未发现达到阈值的相似片段`;
+      return result;
+    }
+
+    const overallMatched = coveredLength(allIntervals);
+    result.similarity = round1(Math.min(100, (overallMatched / total) * 100));
+    result.matchedChars = overallMatched;
+
+    const sourcesSummary = perSource
+      .slice()
+      .sort((a, b) => b.matched - a.matched)
+      .map((item) => {
+        const entry = {
+          id: item.source.id,
+          title: item.source.title,
+          sourceType: item.source.sourceType || item.source.source_type || "library",
+          similarity: round1(Math.min(100, (item.matched / total) * 100)),
+          matchedChars: item.matched,
+        };
+        if (item.source.url) entry.url = item.source.url;
+        if (item.source.extra) entry.extra = item.source.extra;
+        return entry;
+      });
+
+    const candidates = [];
+    for (const item of perSource) {
+      for (const [s, e] of item.runs) candidates.push([s, e, item.source]);
+    }
+    candidates.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+    const selected = [];
+    for (const [s, e, src] of candidates) {
+      const length = e - s;
+      let heavily = false;
+      for (const [es, ee] of selected) {
+        if (overlap(s, e, es, ee) > 0.6 * Math.min(length, ee - es)) { heavily = true; break; }
+      }
+      if (!heavily) selected.push([s, e, src]);
+      if (selected.length >= maxFragments) break;
+    }
+    selected.sort((a, b) => a[0] - b[0]);
+
+    const fragments = [];
+    if (includeFragments) {
+      selected.forEach(([s, e, src], i) => {
+        const [oS, oE] = origSpan(qObj, s, e);
+        const { excerpt, hStart, hEnd } = makeExcerpt(queryText, oS, oE);
+        const frag = {
+          id: "frag-" + (i + 1),
+          excerpt,
+          matchStart: hStart,
+          matchEnd: hEnd,
+          offset: oS,
+          length: Math.max(0, oE - oS),
+          matchedChars: e - s,
+          sourceId: src.id,
+          sourceTitle: src.title,
+          sourceType: src.sourceType || src.source_type || "library",
+        };
+        if (src.url) frag.sourceUrl = src.url;
+        if (src.extra) frag.sourceExtra = src.extra;
+        fragments.push(frag);
+      });
+    }
+
+    const fragCount = {};
+    for (const f of fragments) fragCount[f.sourceId] = (fragCount[f.sourceId] || 0) + 1;
+    for (const entry of sourcesSummary) entry.fragmentCount = fragCount[entry.id] || 0;
+
+    result.fragments = fragments;
+    result.sources = sourcesSummary;
+    result.citationRate = fragments.length ? estimateCitationRate(fragments) : 0;
+    return result;
+  }
+
+  againstLibrary(queryText, docs, opts) {
+    const out = this.check(queryText, docs, opts);
+    out.libraryDocCount = docs ? docs.length : 0;
+    if (!docs || !docs.length) out.note = "该自建库暂时为空，上传往届论文或作业后即可参与比对";
+    return out;
+  }
+
+  /* 横向互查：一批文档两两比对，输出相似文档对与每篇最高相似度。 */
+  horizontalCheck(docs, opts = {}) {
+    const maxPairs = opts.maxPairs || 200;
+    const maxFragsPerPair = opts.maxFragmentsPerPair || 8;
+    const normalized = docs.map((d) => [d, normalizeForMatch(d.text || "")]);
+    const gramSets = normalized.map(([, o]) => new Set(o.norm.length >= this.k ? gramHashes(o.norm, this.k) : []));
+    const pairRecords = [];
+    const n = docs.length;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (maxPairs > 0 && pairRecords.length >= maxPairs) break;
+        const [docA, objA] = normalized[i];
+        const [docB, objB] = normalized[j];
+        let simAB, simBA, matched, frags;
+        if (objA.norm && objA.norm === objB.norm) {
+          simAB = simBA = 100;
+          matched = objA.norm.length;
+          frags = this._fragmentsForPair(docA, docB, maxFragsPerPair);
+        } else {
+          const resAB = this._pairOneDirection(docA, docB, objA, gramSets[j], maxFragsPerPair);
+          const resBA = this._pairOneDirection(docB, docA, objB, gramSets[i], maxFragsPerPair);
+          simAB = resAB.similarity; simBA = resBA.similarity;
+          matched = Math.max(resAB.matchedChars, resBA.matchedChars);
+          frags = resAB.similarity >= resBA.similarity ? resAB.fragments : resBA.fragments;
+        }
+        const pairSim = round1(Math.max(simAB, simBA));
+        if (pairSim <= 0) continue;
+        pairRecords.push({
+          docAId: docA.id, docATitle: docA.title,
+          docBId: docB.id, docBTitle: docB.title,
+          similarity: pairSim, similarityAtoB: simAB, similarityBtoA: simBA,
+          matchedChars: matched, fragments: frags.slice(0, maxFragsPerPair),
+        });
+      }
+    }
+    pairRecords.sort((a, b) => b.similarity - a.similarity);
+
+    const byDoc = docs.map((d) => {
+      const sims = [];
+      for (const p of pairRecords) {
+        if (p.docAId === d.id) sims.push([p.similarity, p.docBTitle]);
+        else if (p.docBId === d.id) sims.push([p.similarity, p.docATitle]);
+      }
+      if (!sims.length) {
+        return { docId: d.id, title: d.title, maxSimilarity: 0, averageSimilarity: 0, topMatchTitle: "", matchedDocs: 0 };
+      }
+      let maxSim = -1, topTitle = "";
+      let sum = 0;
+      for (const [s, t] of sims) { if (s > maxSim) { maxSim = s; topTitle = t; } sum += s; }
+      return {
+        docId: d.id, title: d.title, maxSimilarity: round1(maxSim),
+        averageSimilarity: round1(sum / sims.length), topMatchTitle: topTitle, matchedDocs: sims.length,
+      };
+    });
+    byDoc.sort((a, b) => (b.maxSimilarity - a.maxSimilarity) || (b.averageSimilarity - a.averageSimilarity));
+
+    return {
+      mode: "horizontal",
+      engine: { algorithm: "char_ngram_fingerprint", k: this.k, minMatchChars: this.minMatchChars },
+      documentCount: n,
+      pairCount: pairRecords.length,
+      similarity: pairRecords.length ? pairRecords[0].similarity : 0,
+      pairs: pairRecords,
+      byDoc,
+      note: "横向互查仅在本次批次内存中完成，未入库的文档不会保存原文",
+    };
+  }
+
+  _pairOneDirection(queryDoc, sourceDoc, queryObj, sourceGramSet, maxFragments) {
+    const k = this.k;
+    const total = queryObj.norm.length;
+    if (total === 0 || !sourceGramSet.size || total < k) {
+      return { similarity: 0, matchedChars: 0, fragments: [] };
+    }
+    const runs = this.findRunsWithSet(queryObj.norm, sourceGramSet);
+    if (!runs.length) return { similarity: 0, matchedChars: 0, fragments: [] };
+    const matchedChars = coveredLength(runs);
+    const similarity = round1(Math.min(100, (matchedChars / total) * 100));
+    const fragments = runs.slice(0, maxFragments).map(([s, e], i) => {
+      const [oStr, oEnd] = origSpan(queryObj, s, e);
+      const { excerpt, hStart, hEnd } = makeExcerpt(queryObj.original, oStr, oEnd);
+      return {
+        id: "pair-frag-" + (i + 1),
+        fromDocId: queryDoc.id, fromDocTitle: queryDoc.title,
+        againstDocId: sourceDoc.id, againstDocTitle: sourceDoc.title,
+        excerpt, matchStart: hStart, matchEnd: hEnd,
+        offset: oStr, length: Math.max(0, oEnd - oStr), matchedChars: e - s,
+      };
+    });
+    return { similarity, matchedChars, fragments };
+  }
+
+  _fragmentsForPair(docA, docB, maxFragments) {
+    const text = String(docA.text || "");
+    const excerpt = text.slice(0, 220).trim();
+    if (!excerpt) return [];
+    return [{
+      id: "pair-frag-1",
+      fromDocId: docA.id, fromDocTitle: docA.title,
+      againstDocId: docB.id, againstDocTitle: docB.title,
+      excerpt, matchStart: 0, matchEnd: excerpt.length,
+      offset: 0, length: excerpt.length, matchedChars: excerpt.length,
+    }].slice(0, maxFragments);
+  }
+}
+
+export function band(score) {
+  if (score < 35) return { key: "low", label: "低疑似" };
+  if (score < 65) return { key: "medium", label: "中疑似" };
+  return { key: "high", label: "高疑似" };
+}
