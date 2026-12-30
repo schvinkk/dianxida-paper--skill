@@ -16,22 +16,82 @@ const METADATA_FIELDS = [
   { key: 'date', label: '日期 / 起止日期', placeholder: '例如：2026 年 5 月' },
 ];
 
-function profileSummary(p) {
+function profileMetaChips(p) {
   if (!p) return '';
   const page = p.page || {};
   const styles = p.styles || {};
   const body = styles.body || {};
   const h1 = styles.heading1 || {};
   const fonts = p.fonts || {};
-  const chips = [
-    ['页面', `${page.width_twips ? 'A4' : '自定义'} · 上${page.margin_top_cm ?? '—'} 下${page.margin_bottom_cm ?? '—'} 左${page.margin_left_cm ?? '—'} 右${page.margin_right_cm ?? '—'} cm`],
+  return [
+    ['页面', `${page.width_twips ? 'A4' : '自定义'} · ${page.margins || `边距 ${page.margin_top_cm ?? '—'}/${page.margin_bottom_cm ?? '—'}/${page.margin_left_cm ?? '—'}/${page.margin_right_cm ?? '—'} cm`}`],
     ['行距', `${page.line_spacing ?? '—'} 倍${page.duplex ? ' · 双面' : ''}`],
-    ['正文', `${body.font || fonts.body_east || '—'} ${body.size_pt || '—'}pt${body.first_line_chars ? ` · 首行缩进 ${body.first_line_chars} 字符` : ''}`],
+    ['正文', `${body.font || fonts.body_east || '—'} ${body.size_pt || '—'}pt${body.first_line_chars ? ` · 缩进 ${body.first_line_chars} 字符` : ''}`],
     ['一级标题', `${h1.font || fonts.heading_east || '—'} ${h1.size_pt || '—'}pt${h1.align ? ` · ${h1.align === 'center' ? '居中' : h1.align === 'left' ? '左对齐' : h1.align}` : ''}`],
     ['西文字体', fonts.latin || body.latin || '—'],
     ['封面字段', (p.cover?.fields || []).join(' / ') || '—'],
-  ];
-  return `<div class="row-wrap" style="gap:6px">${chips.map(([k, v]) => `<span class="meta-chip"><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</div>`;
+  ].map(([k, v]) => `<span class="meta-chip"><b>${esc(k)}</b> ${esc(v)}</span>`).join('');
+}
+
+function clampPct(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function paperDiagram(p) {
+  const page = p?.page || {};
+  const top = clampPct(Number(page.margin_top_cm || 2.54) / 29.7 * 100, 4, 32, 9);
+  const bottom = clampPct(Number(page.margin_bottom_cm || 2.54) / 29.7 * 100, 4, 32, 9);
+  const left = clampPct(Number(page.margin_left_cm || 3.0) / 21 * 100, 8, 30, 14);
+  const right = clampPct(Number(page.margin_right_cm || 2.5) / 21 * 100, 8, 30, 12);
+  return `<div class="paper-diagram" aria-hidden="true">
+    <div class="pd-margin" style="top:${top}%;bottom:${bottom}%;left:${left}%;right:${right}%"></div>
+    <div class="pd-line title" style="top:${Math.max(top + 5, 14)}%;left:${left + 8}%;right:${right + 8}%"></div>
+    ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="pd-line" style="top:${Math.max(top + 14, 24) + i * 8}%;left:${left}%;right:${i === 5 ? right + 18 : right}%"></div>`).join('')}
+    <span class="pd-label" style="top:2px;left:50%;transform:translateX(-50%)">页眉</span>
+    <span class="pd-label" style="bottom:2px;left:50%;transform:translateX(-50%)">页码</span>
+  </div>`;
+}
+
+function profilePreviewHtml(p, extra = {}) {
+  if (!p) return `<div class="empty-inline">请选择一个排版规则，右侧会显示页面与字体预览。</div>`;
+  const page = p.page || {};
+  const styles = p.styles || {};
+  const body = styles.body || {};
+  const h1 = styles.heading1 || {};
+  const fonts = p.fonts || {};
+  const parsed = Boolean(extra.parsed);
+  const title = extra.parsed ? '要求文档解析规则' : (p.name || '未命名规则');
+  const source = extra.parsed ? `来源：${extra.sourceName || '学校要求.docx'}` : (p.school || (p.isBuiltin ? '系统内置规则' : '自定义规则'));
+  return `<div class="rule-sheet">
+    <div class="rule-sheet-head">
+      <div>
+        <div class="rs-kicker">${parsed ? 'PARSED REQUIREMENT' : 'RULE PREVIEW'}</div>
+        <h3>${esc(title)}</h3>
+        <div class="tiny">${esc(source)}${p.description ? ` · ${esc(p.description)}` : ''}</div>
+      </div>
+      <span class="tag ${parsed ? 'tag-amber' : p.isBuiltin ? 'tag-teal' : 'tag-violet'}">${parsed ? '要求文档' : p.isBuiltin ? '内置规则' : '自定义'}</span>
+    </div>
+    <div class="rule-sheet-body">
+      <div class="rule-visual">
+        ${paperDiagram(p)}
+        <div class="rule-specs">
+          <div class="rule-spec"><span>纸张</span><b>${page.width_twips ? 'A4' : '自定义'}${page.duplex ? ' · 双面' : ' · 单面'}</b></div>
+          <div class="rule-spec"><span>页边距</span><b>上 ${page.margin_top_cm ?? '—'} / 下 ${page.margin_bottom_cm ?? '—'}<br>左 ${page.margin_left_cm ?? '—'} / 右 ${page.margin_right_cm ?? '—'} cm</b></div>
+          <div class="rule-spec"><span>行距</span><b>${page.line_spacing ?? '—'} 倍</b></div>
+          <div class="rule-spec"><span>正文</span><b>${body.font || fonts.body_east || '—'} ${body.size_pt || '—'}pt</b></div>
+          <div class="rule-spec"><span>一级标题</span><b>${h1.font || fonts.heading_east || '—'} ${h1.size_pt || '—'}pt${h1.align === 'center' ? ' · 居中' : h1.align === 'left' ? ' · 左对齐' : ''}</b></div>
+          <div class="rule-spec"><span>首行缩进</span><b>${body.first_line_chars ? `${body.first_line_chars} 字符` : '—'}</b></div>
+        </div>
+      </div>
+      <div class="specimen">
+        <div class="sp-title">第一章 绪论</div>
+        <div class="sp-body">排版只调整页面、字体、字号、行距、分节、页眉页码与目录域，不改动论文的文字内容。生成后会逐段校验原文指纹，确认内容完整保留。</div>
+        <div class="sp-note">版式预览 · 实际效果以生成的 Word 文档为准</div>
+      </div>
+    </div>
+  </div>`;
 }
 
 function checksHtml(checks) {
@@ -56,12 +116,18 @@ function reportHtml(report, extra = {}) {
     ['表格', counts.tables], ['图片', counts.images], ['公式', counts.formulas], ['参考文献', counts.references],
     ['目录条目', report.tocEntryCount ?? counts.tocEntries],
   ].filter(([, v]) => v !== undefined && v !== null);
-  return `<section class="card mt-16">
-    <div class="card-head">
-      <div><h3>${icon('check')} 排版校验报告</h3><div class="hint">规则：${esc(profileName)}${report.profile ? ` · 标识 ${esc(typeof report.profile === 'object' ? (report.profile.id || '—') : report.profile)}` : ''}</div></div>
-      <span class="badge ${passedAll ? 'badge-ok' : 'badge-warn'}"><span class="bdot"></span>${passedAll ? '全部校验通过' : '部分校验需关注'}</span>
-    </div>
-    <div class="card-body">
+  return `<section class="report-shell mt-16">
+    <header class="report-hero">
+      <div class="report-hero-top">
+        <div>
+          <div class="report-kicker">排版校验报告 · 只调格式，不改正文</div>
+          <h1 class="report-title">${icon('check')} 排版校验报告</h1>
+          <div class="report-title-sub">规则：${esc(profileName)}${report.profile ? ` · 标识 ${esc(typeof report.profile === 'object' ? (report.profile.id || '—') : report.profile)}` : ''}</div>
+        </div>
+        <span class="badge ${passedAll ? 'badge-ok' : 'badge-warn'}"><span class="bdot"></span>${passedAll ? '全部校验通过' : '部分校验需关注'}</span>
+      </div>
+    </header>
+    <div class="report-body">
       ${extra.fileName ? `<div class="banner banner-success mb-16">${icon('download')}<div>排版稿已生成并开始下载：<b>${esc(extra.fileName)}</b>${extra.autoDownloaded === false ? '（预检模式，未生成下载文件）' : '（若未自动下载，请检查浏览器下载权限）'}</div></div>` : ''}
       ${extra.autoDownloaded === false ? `<div class="banner banner-info mb-16">${icon('info')}<div>当前为<b>排版预检（dryRun）</b>结果：仅校验不改动原文件，确认无误后可点击“生成排版稿并下载”。</div></div>` : ''}
       ${statBits.length ? `<div class="metric-grid mb-16" style="grid-template-columns:repeat(4,minmax(0,1fr))">${statBits.map(([k, v]) => `<div class="metric-card low" style="padding:12px 14px"><div class="metric-head"><span>${esc(k)}</span></div><div class="metric-value" style="font-size:19px">${esc(v)}</div></div>`).join('')}</div>` : ''}
@@ -91,7 +157,7 @@ export async function renderFormat(app) {
   let profiles = [];
   let defaultKey = 'dxat';
   let selectedProfileValue = '';
-  let parsedRequirement = null; // {profile, evidence, note, parsedCount, fileName}
+  let parsedRequirement = null;
   let reqFile = null;
   let reqBusy = false;
   let docxFile = null;
@@ -120,85 +186,121 @@ export async function renderFormat(app) {
 
   const draw = () => {
     const sel = getSelectedProfile();
+    const previewProfile = parsedRequirement?.profile || sel;
     main.innerHTML = `
-      <div class="split">
-        <section class="card">
-          <div class="card-head">
-            <div><h3>上传论文并一键排版</h3><div class="hint">仅支持 .docx（旧版 .doc 请先另存为 .docx）；原论文上传后仅在内存中处理，不保存到服务器</div></div>
-            <span class="tag tag-blue">${icon('lock')} 不落盘</span>
+      <section class="format-head">
+        <div>
+          <div class="section-eyebrow">学校规则排版 · 论文格式自动化</div>
+          <h1>排版交给规则，<br>内容由你掌控。</h1>
+          <p>上传论文 Word，选择学校规则，自动完成页面、标题、页眉页码、分节、目录域与三线表；生成后逐段校验原文没有被改动。也可以直接上传学校的要求 Word，让系统解析成可用规则。</p>
+          <div class="format-steps" aria-label="排版流程">
+            <span class="format-step ${docxFile ? '' : 'active'}"><b>1</b>选规则</span>
+            <span class="format-step-arrow">→</span>
+            <span class="format-step ${docxFile ? 'active' : ''}"><b>2</b>传论文</span>
+            <span class="format-step-arrow">→</span>
+            <span class="format-step"><b>3</b>预检 / 生成 Word</span>
           </div>
-          <div class="card-body">
-            <div class="field-label mb-8">1. 选择学校排版规则</div>
-            <select class="select" id="fmt-profile">
-              ${profiles.map((p) => {
-                const val = p.builtinKey || String(p.id);
-                return `<option value="${esc(val)}" ${selectedProfileValue === val ? 'selected' : ''}>${esc(p.name)}${p.school ? ` · ${esc(p.school)}` : ''}${p.isBuiltin ? '（内置）' : '（自定义）'}${!p.isPublic ? ' · 私有' : ''}</option>`;
-              }).join('')}
-            </select>
-            ${sel ? `<div class="mt-12"><div class="small muted mb-8">${esc(sel.description || '')}</div>${profileSummary(sel.profile)}</div>` : ''}
-            ${parsedRequirement ? `<div class="banner banner-success mt-12">${icon('check')}<div style="flex:1"><b>将使用已解析的要求文档规则：</b>${esc(parsedRequirement.fileName || '学校要求.docx')}（识别 ${esc(parsedRequirement.parsedCount ?? (parsedRequirement.evidence || []).length)} 条规则）。${parsedRequirement.note ? `<div class="tiny mt-4">${esc(parsedRequirement.note)}</div>` : ''}</div><button class="btn btn-ghost btn-sm" id="fmt-clear-parsed">改用上方规则</button></div>
-              <div class="mt-8">${profileSummary(parsedRequirement.profile)}</div>
-              ${(parsedRequirement.evidence || []).length ? `<details class="details-box mt-12"><summary>${icon('list')}解析证据（${parsedRequirement.evidence.length} 条）</summary><div class="table-wrap"><table class="table"><thead><tr><th>规则目标</th><th>命中依据</th></tr></thead><tbody>${parsedRequirement.evidence.map((e) => `<tr><td class="small mono">${esc(e.target || '')}</td><td class="small">${esc(e.rule || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}` : ''}
+        </div>
+        <div class="row-wrap" style="gap:8px">
+          <span class="promise-chip">${icon('lock')}原稿不落盘</span>
+          <span class="promise-chip">${icon('check')}内容完整性校验</span>
+          <span class="promise-chip">${icon('fileText')}导出可编辑 Word</span>
+        </div>
+      </section>
 
-            <details class="details-box mt-16" ${parsedRequirement ? '' : ''} id="fmt-req-box">
-              <summary>${icon('upload')}上传学校排版要求 Word，自动解析自定义规则（可选）</summary>
-              <div class="mt-12">
-                <div class="row-wrap" style="gap:8px;align-items:center">
-                  <input type="file" id="fmt-req-input" accept=".docx" style="display:none">
+      <div class="format-grid">
+        <section class="format-card">
+          <div class="format-card-head">
+            <div>
+              <h2>开始一次学校规则排版</h2>
+              <p>仅支持 .docx（旧版 .doc 请先另存为 .docx）；原论文仅在内存中处理，不保存到服务器。</p>
+            </div>
+            <span class="tag tag-teal">${icon('lock')}不落盘</span>
+          </div>
+          <div class="format-card-body">
+            <div class="format-section">
+              <div class="format-section-title">
+                <span class="fs-num">1</span><h3>选择学校排版规则</h3>
+                <span class="fs-note">共 ${profiles.length} 套可用规则</span>
+              </div>
+              <div class="format-rule-row">
+                <select class="select" id="fmt-profile" aria-label="选择学校排版规则">
+                  ${profiles.map((p) => {
+                    const val = p.builtinKey || String(p.id);
+                    return `<option value="${esc(val)}" ${selectedProfileValue === val ? 'selected' : ''}>${esc(p.name)}${p.school ? ` · ${esc(p.school)}` : ''}${p.isBuiltin ? '（内置）' : '（自定义）'}${!p.isPublic ? ' · 私有' : ''}</option>`;
+                  }).join('')}
+                </select>
+              </div>
+              ${sel ? `<div class="rule-meta-row">${profileMetaChips(sel)}</div>` : ''}
+
+              ${parsedRequirement ? `<div class="banner banner-success mt-12">${icon('check')}<div style="flex:1"><b>当前使用已解析的要求文档规则：</b>${esc(parsedRequirement.fileName || '学校要求.docx')}（识别 ${esc(parsedRequirement.parsedCount ?? (parsedRequirement.evidence || []).length)} 条规则）。${parsedRequirement.note ? `<div class="tiny mt-4">${esc(parsedRequirement.note)}</div>` : ''}</div><button class="btn btn-ghost btn-sm" id="fmt-clear-parsed">改用上方规则</button></div>
+                ${(parsedRequirement.evidence || []).length ? `<details class="details-box mt-8"><summary>${icon('list')}解析证据（${parsedRequirement.evidence.length} 条），逐条核对更放心</summary><div class="table-wrap"><table class="table"><thead><tr><th>规则目标</th><th>命中依据</th></tr></thead><tbody>${parsedRequirement.evidence.map((e) => `<tr><td class="small mono">${esc(e.target || '')}</td><td class="small">${esc(e.rule || '')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}` : ''}
+
+              <details class="rule-parse-box" id="fmt-req-box">
+                <summary>${icon('upload')}没有现成规则？上传学校排版要求 Word，自动解析自定义规则（可选）</summary>
+                <div class="rule-parse-row">
+                  <input type="file" id="fmt-req-input" accept=".docx">
                   <button class="btn btn-soft btn-sm" id="fmt-req-pick">${icon('fileText')}${reqFile ? esc(reqFile.name) : '选择要求文档（.docx）'}</button>
                   <button class="btn btn-ghost btn-sm" id="fmt-req-parse" ${reqFile ? '' : 'disabled'}>${icon('sparkles')}解析要求文档</button>
-                  <span class="tiny">解析只读内存，不保存文档</span>
+                  <span class="tiny">只读内存，不保存文档</span>
                 </div>
-                <div class="tiny mt-8" style="line-height:1.7">自动识别页面边距、行距、正文字体字号、标题字体字号、对齐与缩进等常见要求，并给出“解析证据”供人工核对；未识别项保留通用默认值。解析结果仅本次使用，如需长期复用可由管理员在后台保存为规则。</div>
+                <div class="tiny mt-8" style="line-height:1.75">自动识别页面边距、行距、正文字体字号、标题字体字号、对齐与缩进等常见要求，并给出“解析证据”供人工核对；未识别项保留通用默认值。解析结果仅本次使用。</div>
+              </details>
+            </div>
+
+            <div class="format-section">
+              <div class="format-section-title"><span class="fs-num">2</span><h3>上传论文 Word 文档</h3><span class="fs-note">自动识别封面、目录、标题、正文、参考文献</span></div>
+              <div class="dropzone compact" id="fmt-dropzone" tabindex="0" role="button" aria-label="选择论文 Word 文档">
+                <input type="file" id="fmt-file" accept=".docx" aria-label="选择论文 Word 文档">
+                <div class="dz-icon">${icon('upload')}</div>
+                <div class="dz-title">拖拽论文 .docx 到这里，或点击选择</div>
+                <div class="dz-sub">支持 A4 学位论文 / 课程论文 / 毕业论文；扫描件或纯图片文档容易失败并会给出原因</div>
               </div>
-            </details>
+              <div id="fmt-selected" class="mt-8"></div>
+            </div>
 
-            <div class="field-label mt-16 mb-8">2. 上传论文 Word 文档</div>
-            <div class="dropzone" id="fmt-dropzone" tabindex="0" role="button">
-              <input type="file" id="fmt-file" accept=".docx" aria-label="选择论文 Word 文档">
-              <div class="dz-icon">${icon('upload')}</div>
-              <div class="dz-title">拖拽论文 .docx 到这里，或点击选择</div>
-              <div class="dz-sub">自动识别封面、摘要、目录、各级标题、正文、参考文献、致谢、表格与图片</div>
+            <div class="format-section format-metadata">
+              <div class="format-section-title"><span class="fs-num">3</span><h3>封面 / 页眉信息（可选）</h3><span class="fs-note">已自动识别原文档中的字段，可在此补充或修正</span></div>
+              <details open>
+                <summary>${icon('edit')}展开填写学院、专业、姓名、学号、指导教师等信息</summary>
+                <div class="grid grid-2 meta-grid" id="fmt-meta">
+                  ${METADATA_FIELDS.map((f) => `<div class="field"><label for="fmt-${f.key}">${esc(f.label)}</label><input class="input" id="fmt-${f.key}" data-meta="${f.key}" value="${esc(metaValues[f.key] || '')}" placeholder="${esc(f.placeholder)}"></div>`).join('')}
+                </div>
+              </details>
             </div>
-            <div id="fmt-selected" class="mt-12"></div>
 
-            <div class="field-label mt-16 mb-8">3. 封面 / 页眉信息（可选，自动填充原文档中的对应字段）</div>
-            <div class="grid grid-2" id="fmt-meta">
-              ${METADATA_FIELDS.map((f) => `<div class="field"><label for="fmt-${f.key}">${esc(f.label)}</label><input class="input" id="fmt-${f.key}" data-meta="${f.key}" value="${esc(metaValues[f.key] || '')}" placeholder="${esc(f.placeholder)}"></div>`).join('')}
+            <div class="format-section">
+              <div class="format-section-title"><span class="fs-num">4</span><h3>排版选项与生成</h3><span class="fs-note">先预检、再下载，不满意可只改规则重试</span></div>
+              <div class="format-options">
+                <label class="checkbox-line"><input type="checkbox" id="fmt-three-line" ${threeLine ? 'checked' : ''}><span>将表格统一规范为学术<b>三线表</b>（仅调整边框样式，不改表格内容）</span></label>
+              </div>
+              <div id="fmt-error" class="form-error hidden mt-12"></div>
+              <div class="format-actions">
+                <button class="btn btn-primary btn-lg" id="fmt-submit">${icon('layout')}生成排版稿并下载 Word</button>
+                <button class="btn btn-soft btn-lg" id="fmt-dryrun">${icon('search')}先做排版预检（不下载）</button>
+              </div>
+              <div class="format-privacy">排版只调整格式（页面、字体字号、行距、分节、页眉页码、目录域、表格边框），不改动论文文字内容，并在生成后逐段校验内容完整性。排版失败不收取任何费用。</div>
             </div>
-            <div class="mt-12">
-              <label class="checkbox-line"><input type="checkbox" id="fmt-three-line" ${threeLine ? 'checked' : ''}><span>将表格统一规范为学术<b>三线表</b>（仅调整边框样式，不改表格内容）</span></label>
-            </div>
-            <div id="fmt-error" class="form-error hidden mt-12"></div>
-            <div class="row-wrap mt-16">
-              <button class="btn btn-primary btn-lg" id="fmt-submit">${icon('layout')}生成排版稿并下载</button>
-              <button class="btn btn-soft btn-lg" id="fmt-dryrun">${icon('search')}先做排版预检（不下载）</button>
-            </div>
-            <div class="tiny mt-8">排版只调整格式（页面、字体字号、行距、分节、页眉页码、目录域、表格边框），不改动论文文字内容，并在生成后逐段校验内容完整性。</div>
           </div>
         </section>
 
-        <aside class="stack">
-          <section class="card card-pad">
-            <h3 style="font-size:15px">${icon('layout')} 排版能力</h3>
-            <ul class="tips-list mt-8">
-              <li>${icon('check')}<span>A4 页面与页边距、双面打印配置</span></li>
-              <li>${icon('check')}<span>封面 / 摘要 / 目录 / 正文 / 参考文献 / 致谢自动分节</span></li>
-              <li>${icon('check')}<span>页眉按一级标题自动切换，封面无页码、前置罗马数字、正文阿拉伯数字从 1 开始</span></li>
-              <li>${icon('check')}<span>域代码目录 + 超链接 + PAGEREF，支持 Word 一键更新</span></li>
-              <li>${icon('check')}<span>三线表、图表题注、公式段保护与内容完整性校验</span></li>
-            </ul>
-          </section>
-          <section class="card card-pad">
-            <h3 style="font-size:15px">可用规则（${profiles.length}）</h3>
-            <div class="stack mt-8" style="gap:6px">
-              ${profiles.map((p) => `<div class="between small"><span>${esc(p.name)}${p.isBuiltin ? ' <span class="tag tag-blue">内置</span>' : ' <span class="tag tag-violet">自定义</span>'}</span><span class="muted">${fmtDate(p.updatedAt)}</span></div>`).join('')}
+        <aside class="rule-preview">
+          <div id="fmt-rule-preview">
+            ${profilePreviewHtml(previewProfile, parsedRequirement ? { parsed: true, sourceName: parsedRequirement.fileName } : {})}
+          </div>
+          <section class="rule-tips">
+            <h4>${icon('layers')}这套规则会自动处理什么</h4>
+            <div class="flow-checks">
+              <div class="fc-row">${icon('check')}<span>A4 页面、页边距与双面打印配置</span></div>
+              <div class="fc-row">${icon('check')}<span>封面 / 摘要 / 目录 / 正文 / 参考文献自动分节</span></div>
+              <div class="fc-row">${icon('check')}<span>页眉随一级标题切换；封面无页码、前置罗马数字、正文阿拉伯数字从 1 开始</span></div>
+              <div class="fc-row">${icon('check')}<span>域代码目录与 PAGEREF，支持 Word 中 Ctrl+A → F9 更新</span></div>
+              <div class="fc-row">${icon('check')}<span>三线表、题注、公式段保护与内容指纹校验</span></div>
             </div>
-            <div class="tiny mt-12">管理员可在“管理后台 → 排版规则”中上传要求文档或粘贴 JSON 新建规则，并设为公开供用户选择。</div>
           </section>
-          <section class="card card-pad">
-            <h3 style="font-size:15px">${icon('alert')} 使用提示</h3>
-            <div class="tiny mt-8" style="line-height:1.8">排版规则来自内置模板与要求文档启发式解析，正式提交前请对照学校最新官方模板核对。目录页码需在 Word/WPS 中按 Ctrl+A → F9 更新域。扫描件、纯图片或结构异常文档可能排版失败并给出原因，不收取任何费用。</div>
+          <section class="rule-tips">
+            <h4>${icon('alert')}提交前请留意</h4>
+            <p>排版规则来自内置模板与要求文档启发式解析，正式提交前请对照学校最新官方模板核对。目录页码需要在 Word/WPS 中按 Ctrl+A → F9 更新域。扫描件、纯图片或结构异常文档可能排版失败并给出原因，不收取费用。</p>
           </section>
         </aside>
       </div>
@@ -216,7 +318,7 @@ export async function renderFormat(app) {
     const reqInput = main.querySelector('#fmt-req-input');
     const reqPick = main.querySelector('#fmt-req-pick');
     const reqParse = main.querySelector('#fmt-req-parse');
-    reqPick.addEventListener('click', () => reqInput.click());
+    reqPick.addEventListener('click', (e) => { e.preventDefault(); reqInput.click(); });
     reqInput.addEventListener('change', () => {
       const f = reqInput.files?.[0];
       if (f && !f.name.toLowerCase().endsWith('.docx')) { toast('学校要求文档仅支持 .docx 格式', 'error'); reqInput.value = ''; return; }
@@ -224,10 +326,11 @@ export async function renderFormat(app) {
       reqPick.innerHTML = `${icon('fileText')}${reqFile ? esc(reqFile.name) : '选择要求文档（.docx）'}`;
       reqParse.disabled = !reqFile;
     });
-    reqParse.addEventListener('click', async () => {
+    reqParse.addEventListener('click', async (e) => {
+      e.preventDefault();
       if (!reqFile || reqBusy) return;
       reqBusy = true;
-      const orig = reqParse.innerHTML; reqParse.disabled = true; reqParse.innerHTML = '<span class="spinner"></span>解析中…';
+      const orig = reqParse.innerHTML; reqParse.disabled = true; reqParse.innerHTML = '<span class="spinner dark"></span>解析中…';
       try {
         const fd = new FormData();
         fd.append('requirementFile', reqFile, reqFile.name);
@@ -248,9 +351,9 @@ export async function renderFormat(app) {
     const errEl = main.querySelector('#fmt-error');
     const renderSelected = () => {
       if (!docxFile) { selectedEl.innerHTML = ''; return; }
-      selectedEl.innerHTML = `<div class="selected-file">
+      selectedEl.innerHTML = `<div class="selected-file compact">
         <div class="file-ic">${icon('fileText')}</div>
-        <div class="file-meta"><div class="file-name">${esc(docxFile.name)}</div><div class="file-size">${fmtBytes(docxFile.size)} · Word 文档</div></div>
+        <div class="file-meta"><div class="file-name">${esc(docxFile.name)}</div><div class="file-size">${fmtBytes(docxFile.size)} · Word 文档，已准备排版</div></div>
         <button class="icon-btn" id="fmt-remove" aria-label="移除文件">${icon('x')}</button>
       </div>`;
       selectedEl.querySelector('#fmt-remove').addEventListener('click', () => { docxFile = null; fileInput.value = ''; renderSelected(); });
@@ -270,7 +373,7 @@ export async function renderFormat(app) {
     renderSelected();
 
     const buildForm = (dryRun) => {
-      if (!docxFile) { errEl.textContent = '请先上传需要排版的 .docx 论文文件'; errEl.classList.remove('hidden'); return null; }
+      if (!docxFile) { errEl.textContent = '请先上传需要排版的 .docx 论文文件（在左侧第 2 步）'; errEl.classList.remove('hidden'); errEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; }
       const fd = new FormData();
       fd.append('file', docxFile, docxFile.name);
       if (parsedRequirement?.profile) fd.append('profileJson', JSON.stringify(parsedRequirement.profile));

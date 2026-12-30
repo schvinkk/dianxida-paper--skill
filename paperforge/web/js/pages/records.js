@@ -105,13 +105,17 @@ export async function renderRecords(app) {
     const fo = filteredOrders();
     const activeCount = tasks.filter((t) => ['queued', 'running'].includes(t.status)).length;
     main.innerHTML = `
-      <div class="between mb-16">
-        <div class="page-lead">检测记录与订单均只保留业务摘要，不保存论文原文。</div>
-        <div class="row-wrap" style="gap:8px">
+      <header class="page-head" style="margin-bottom:16px">
+        <div>
+          <div class="section-eyebrow">我的记录 · 检测与订单</div>
+          <h1 style="margin-top:8px">每一次自查，都有据可查。</h1>
+          <div class="sub">检测记录与订单均只保留业务摘要，不保存论文原文；删除记录后报告与命中片段不可恢复。</div>
+        </div>
+        <div class="page-actions">
           <button class="btn btn-ghost btn-sm" id="records-refresh">${icon('refresh')}刷新${activeCount ? `（${activeCount} 项进行中）` : ''}</button>
           <a class="btn btn-primary btn-sm" href="#/home">${icon('upload')}新建检测</a>
         </div>
-      </div>
+      </header>
 
       <div class="tabs mb-16" id="records-tabs2">
         <button class="tab ${tab === 'tasks' ? 'active' : ''}" data-tab="tasks">${icon('fileCheck')}检测记录 <span class="count">${tasks.length}</span></button>

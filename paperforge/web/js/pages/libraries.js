@@ -73,13 +73,17 @@ export async function renderLibraries(app) {
   const draw = () => {
     const unit = state.pricing?.items?.find((i) => i.key === 'private')?.unitPriceCents;
     main.innerHTML = `
-      <div class="between mb-16">
-        <div><div class="page-lead">与往届库、班级库或课题组库进行纵向查重，或将多篇论文横向两两互查。仅你主动入库的文档参与比对。</div></div>
-        <div class="row-wrap" style="gap:8px">
+      <header class="page-head" style="margin-bottom:16px">
+        <div>
+          <div class="section-eyebrow">自建库互查 · 纵向与横向</div>
+          <h1 style="margin-top:8px">把身边的论文，变成可比对的库。</h1>
+          <div class="sub">与往届库、班级库或课题组库做纵向查重，也可以把多篇论文横向两两互查。仅你主动入库的文档参与比对，默认不入库。</div>
+        </div>
+        <div class="page-actions">
           <button class="btn btn-ghost btn-sm" id="lib-refresh">${icon('refresh')}刷新</button>
           <button class="btn btn-primary" id="lib-create">${icon('plus')}新建自建库</button>
         </div>
-      </div>
+      </header>
       ${libs.length ? `<div class="grid grid-3">${libs.map((l) => {
         const canManage = ['owner', 'manager', 'admin'].includes(l.role);
         const canDelete = ['owner', 'admin'].includes(l.role);

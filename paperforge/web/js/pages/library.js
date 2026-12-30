@@ -73,7 +73,7 @@ export async function renderLibrary(app, libraryId, initialTab = '') {
                 ${lib.description ? `<p class="muted" style="margin:8px 0 0;font-size:13px">${esc(lib.description)}</p>` : ''}
               </div>
             </div>
-            <div class="lib-stats" style="margin:0;min-width:300px;flex:1;max-width:460px">
+            <div class="lib-stats lib-hero-stats" style="margin:0;min-width:300px;flex:1;max-width:460px">
               <div><b>${docs.length}</b><span>库内文档</span></div>
               <div><b>${members.length}</b><span>成员</span></div>
               <div><b style="color:${credits > 0 ? 'var(--ok)' : 'inherit'}">${credits}</b><span>套餐剩余次数</span></div>

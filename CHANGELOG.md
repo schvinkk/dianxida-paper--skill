@@ -2,6 +2,28 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [1.2.0] - 2026-12-30
+
+「纸上书房 / Academic Atelier」界面与可用性大版本：全站重做视觉与排版，重写检测工作台、检测报告与学校规则排版三条主链路，修复首页上传阻断缺陷，并新增前端主链路契约测试。
+
+### 新增
+
+- **纸上书房学术设计系统（`paperforge/web/styles.css` 全量重写）**：暖纸底 `#f4f1e8` + 纸张白 `#fffdf8`、松墨绿 `#23564f`、赭石 `#c0643b`；衬线标题 + 无衬线正文、细边框低阴影、点阵纸纹；浅色纸感侧栏 + `PF` 印章 Logo + 隐私信任卡；移动端底部 4 项 tabbar 与抽屉导航；无外部字体与 CDN，`index.html` 改用相对路径 `./assets/...`、新 favicon/theme-color/描述。
+- **首页三步工作台（`home.js` 重写）**：拖拽/点击上传（`.docx/.pdf/.txt/.md` ≤30MB，TXT/MD 本地估字数）→ 版本与检测项（标准版默认；PaperPass 标注「高级版专享 · 接通上游后开售」并在高级版不可售时禁用；快捷预设；自建库选择与「默认不入库」主动勾选）→ 核对方案提交；右侧固定栏实时估算费用、工具入口、价目速览与最近检测；底部工具瓷砖与使用边界说明。
+- **去 AI 味品牌页（`login.js` / `layout.js`）**：书封式深松绿登录页与学术化文案；侧栏导航分组、信任卡、手机 tabbar 与账号弹窗。
+- **检测报告页（`report.js` 重写）**：conic 仪表盘展示最高相似度与 AIGC 疑似度、动态结论与优先项 pills、锚点目录、高/中/低风险图例；每个检测项含编号、状态 badge、提供商状态、来源表、命中片段高亮与免责声明；AIGC 指标 chips、可解释信号表、高风险段落与改写建议；新增「只看需要复核的片段 / 只看高风险段落」客户端过滤；**导出 Word 作为主按钮**并列 PDF / HTML / Markdown / JSON。
+- **学校规则排版页（`format.js` 重写）**：四步向导 + 右侧 sticky 规则预览（A4 页边距示意图、字体字号行距、正文样张、自动处理清单与提醒）；可折叠的学校要求 Word 解析区与解析证据表；8 个可选封面/页眉字段；三线表选项；「生成排版稿并下载 Word」与「先做排版预检（不下载）」；报告区展示统计、6 项校验、分节表、内容完整性校验与提醒。
+- **其他页面**：我的记录、自建库列表、辅助改写增加编辑式页头与统一卡片；自建库详情 hero 统计 4 列（移动 2 列）自适应。
+- **新增测试**：`tests/test_web_workbench_contract.py`（5 项）守住相对路径/无外部 CDN、首页上传携带 `tier` 与版本门控、报告 Word 优先导出与复核过滤、排版解析/预检/Word 输出链路；全量 pytest 增至 71 项。
+- README 与 `docs/assets/` 界面实拍、横幅、简介全部按 v1.2 界面重做（新增报告页、登录页、移动端截图）；版本号统一升至 `1.2.0`（包、SDK、OpenAPI 快照、Docker 镜像标签），仓库链接更新为 `schvinkk/kk-paperforge`。
+
+### 修复
+
+- **首页上传被后端 422 拒绝**：旧版上传 FormData 不发送 `tier`，服务端按 `standard` 处理，而旧首页默认勾选仅高级版可用的 PaperPass，提交必然触发 `tier_not_allowed`。现上传显式发送 `tier`，默认标准版，PaperPass 在不可售/非高级版时禁用并解释原因；高级版仅在 `live=true` 时可选。
+- 检测报告移除与总览重复的「综合风险」指标卡，保留四个组件指标卡；AIGC 演示模式提示仅在真正选中 PaperPass 时显示。
+- 修复登录页返回按钮与 eyebrow 行内排布、自建库详情统计列在窄屏挤压。
+- 重新生成 `docs/openapi.json`，修复 `test_openapi_snapshot_matches_runtime_app` 过期快照失败。
+
 ## [1.1.1] - 2026-12-30
 
 稳定性与界面修复版本：解决桌面端主内容区空白、刷新后登录态丢失两个阻断性问题，并统一分层计费口径。
@@ -16,9 +38,7 @@
 - 同步 `docs/openapi.json`、版本号（1.1.1）与 SDK 资产。
 - 固定 `fastapi==0.116.0`：新版 FastAPI 会改变自动生成的 422 校验错误 Schema，导致 OpenAPI 契约快照在 CI 全新安装环境中漂移；固定版本保证任意环境构建结果一致。
 
-## [Unreleased]
-
-### 新增
+### 新增（版本分层与浏览器端引擎）
 
 - **版本分层（standard / premium）**：新增 `paperforge/tiers.py`（`TIER_META` / `sku_catalog()` / `bundles()` / `tier_catalog()` / `disallowed_items()` / `premium_on_sale()` / `upstream_cost_cents()` / `margin()` / `margin_summary()`）。`GET /api/pricing` 返回 `tiers` 块；`POST /api/check/upload` 新增 `tier` 字段（跨档检测项 `422 tier_not_allowed`，上游未接通 `403 premium_not_on_sale`）；订单 `meta.tier` 与报价 `tier` 落库/回显。测试 `tests/test_tiers.py`。
 - **浏览器 / 边缘端引擎 `web-engine/`**（零依赖 ESM，浏览器 / Node.js / Cloudflare Worker 同构）：`text.js`（规范化 + 回原文索引映射、Word 口径字数、摘录、引用率、文件名脱敏、多编码解码）、`similarity.js`（k=13 字符 n-gram 指纹 + 区间合并 + 覆盖率；自建库纵向互查、批次横向互查）、`aigc.js`（本地可解释启发式 2.0 九类信号，与 Python 版同口径）、`rewrite.js`（light / balanced / deep 规则改写，保护引号、引用标注、数字带单位、网址邮箱、英文术语与公式）、`docx.js`（`.docx` 正文提取含压缩炸弹防护 + 最小 `.docx` 生成）、`index.js`（`runCheck` 一次跑完）。用途：网站不部署 Python 后端也能做查重预检；原文在浏览器本地处理不出本机。测试 `node --test web-engine/test/engine.test.mjs`（17 项）。

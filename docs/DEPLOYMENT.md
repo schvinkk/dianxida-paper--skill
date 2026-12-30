@@ -50,13 +50,13 @@ curl -fsS http://127.0.0.1:8000/api/health
 单独使用 Docker：
 
 ```bash
-docker build -t paperforge-thesis:1.1.0 .
+docker build -t paperforge-thesis:1.2.0 .
 docker run -d --name paperforge -p 8000:8000 \
   -v paperforge_data:/data \
   -e PAPERFORGE_SECRET_KEY='替换为随机长串' \
   -e PAPERFORGE_ADMIN_PASSWORD='替换为强密码' \
   -e PAPERFORGE_PUBLIC_BASE_URL='https://paper.example.com' \
-  paperforge-thesis:1.1.0
+  paperforge-thesis:1.2.0
 ```
 
 ## 4. 环境变量清单

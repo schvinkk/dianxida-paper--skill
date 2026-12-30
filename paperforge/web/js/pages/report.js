@@ -4,9 +4,9 @@ import { isLoggedIn } from '../store.js';
 import { mountShell } from '../layout.js';
 import { navigate, navigateLogin } from '../router.js';
 import {
-  esc, fmtMoney, fmtDate, CHECK_LABELS, CHECK_SHORT, levelClass, riskColor,
+  esc, fmtMoney, fmtDate, CHECK_LABELS, CHECK_SHORT, levelClass,
   taskStatusBadge, reportStatusText, highlightExcerpt, toast, confirmDialog,
-  loadingBox, errorBox, copyText,
+  loadingBox, errorBox,
 } from '../ui.js';
 
 function safeHref(u) {
@@ -27,11 +27,18 @@ function metricCard(label, value, sub, level) {
   </div>`;
 }
 
-function renderFragments(fragments) {
+function fragLevel(sim) {
+  const n = Number(sim);
+  if (!Number.isFinite(n)) return 'low';
+  return n >= 40 ? 'high' : n >= 15 ? 'mid' : 'low';
+}
+
+function renderFragments(fragments, fallbackSim = 0) {
   if (!fragments || !fragments.length) return '<div class="empty-inline">未发现达到阈值的命中片段。</div>';
   return `<div class="fragment-list">${fragments.slice(0, 80).map((f, i) => {
     const title = f.sourceTitle || f.fromDocTitle || f.title || '命中片段';
-    return `<div class="fragment">
+    const sim = f.similarity != null ? Number(f.similarity) : Number(fallbackSim || 0);
+    return `<div class="fragment" data-frag-level="${fragLevel(sim)}">
       <div class="fragment-head">
         <span class="fragment-title"><span class="fragment-idx">#${i + 1}</span>${esc(title)}</span>
         <span class="fragment-chars">命中约 ${esc(f.matchedChars ?? '—')} 字${f.similarity != null ? ` · ${esc(f.similarity)}%` : ''}</span>
@@ -59,12 +66,12 @@ function renderSources(sources) {
     </table></div>`;
 }
 
-function similarityComponent(key, comp) {
+function similarityComponent(key, comp, idx) {
   if (!comp || comp.status === 'not_selected') return '';
   const label = CHECK_LABELS[key] || key;
   if (comp.status === 'failed') {
-    return `<section class="component-card">
-      <div class="component-head"><h3>${esc(label)}</h3><span class="badge badge-danger"><span class="bdot"></span>未完成</span></div>
+    return `<section class="component-card" id="sec-${key}">
+      <div class="component-head"><h3><span class="tag tag-gray">${String(idx).padStart(2, '0')}</span>${esc(label)}</h3><span class="badge badge-danger"><span class="bdot"></span>未完成</span></div>
       <div class="banner banner-danger">${icon('alert')}<div>该检测项未完成：${esc(comp.error || '上游服务不可用')}。如已支付，对应费用将按失败项自动退回。</div></div>
     </section>`;
   }
@@ -72,7 +79,7 @@ function similarityComponent(key, comp) {
   const lvl = scoreLevel(sim);
   const bits = [];
   if (key === 'paperpass') {
-    bits.push(`<span class="tag ${String(comp.providerMode || '').includes('mock') ? 'tag-amber' : 'tag-blue'}">${esc(comp.providerModeLabel || comp.provider || '—')}</span>`);
+    bits.push(`<span class="tag ${String(comp.providerMode || '').includes('mock') ? 'tag-amber' : 'tag-teal'}">${esc(comp.providerModeLabel || comp.provider || '—')}</span>`);
     if (comp.citationRate != null) bits.push(`<span class="meta-chip">引用率 ${esc(comp.citationRate)}%</span>`);
   }
   if (key === 'academic') bits.push(`<span class="meta-chip">比对记录 ${esc(comp.recordCount ?? 0)} 条 · 仅题录与摘要</span>`);
@@ -88,25 +95,30 @@ function similarityComponent(key, comp) {
       }).join('')}</div>`;
     }
   }
-  return `<section class="component-card">
+  const frags = comp.fragments || [];
+  return `<section class="component-card" id="sec-${key}" data-comp="${key}">
     <div class="component-head">
-      <div><h3>${esc(label)}</h3><div class="component-bits">${bits.join('')}</div></div>
+      <div><h3><span class="tag tag-gray">${String(idx).padStart(2, '0')}</span>${esc(label)}</h3><div class="component-bits">${bits.join('')}</div></div>
       <span class="badge badge-${lvl === 'high' ? 'danger' : lvl === 'mid' ? 'warn' : 'ok'}">相似度 ${esc(sim.toFixed(1))}%</span>
     </div>
     ${comp.note ? `<p class="component-note">${esc(comp.note)}</p>` : ''}
     ${providerStatuses}
+    ${frags.length ? `<div class="comp-tools">
+      <button type="button" class="filter-chip" data-filter-comp="${key}">${icon('eye')}只看需要复核的片段</button>
+      <span class="tiny">共 ${Math.min(frags.length, 80)} 个命中片段 · 高亮处为重合内容</span>
+    </div>` : ''}
     ${renderSources(comp.sources)}
-    <div class="subhead">命中片段 <span class="count">${(comp.fragments || []).length}</span></div>
-    ${renderFragments(comp.fragments || [])}
+    <div class="subhead">命中片段 <span class="count">${frags.length}</span></div>
+    ${renderFragments(frags, sim)}
     ${comp.disclaimer ? `<p class="component-disclaimer">${icon('info')}${esc(comp.disclaimer)}</p>` : ''}
   </section>`;
 }
 
-function aigcComponent(comp) {
+function aigcComponent(comp, idx) {
   if (!comp || comp.status === 'not_selected') return '';
   if (comp.status === 'failed') {
-    return `<section class="component-card">
-      <div class="component-head"><h3>AIGC 预检</h3><span class="badge badge-danger"><span class="bdot"></span>未完成</span></div>
+    return `<section class="component-card" id="sec-aigc">
+      <div class="component-head"><h3><span class="tag tag-gray">${String(idx).padStart(2, '0')}</span>AIGC 预检</h3><span class="badge badge-danger"><span class="bdot"></span>未完成</span></div>
       <div class="banner banner-danger">${icon('alert')}<div>AIGC 预检未完成：${esc(comp.error || '服务异常')}。如已支付，对应费用将自动退回。</div></div>
     </section>`;
   }
@@ -124,9 +136,9 @@ function aigcComponent(comp) {
     m.connectorCount != null ? `过渡词 ${m.connectorCount} 处` : '',
     m.evidenceHits != null ? `证据点 ${m.evidenceHits} 处` : '',
   ].filter(Boolean);
-  return `<section class="component-card">
+  return `<section class="component-card" id="sec-aigc" data-comp="aigc">
     <div class="component-head">
-      <div><h3>AIGC 预检</h3><div class="component-bits"><span class="tag tag-violet">${esc(comp.providerLabel || comp.provider || '本地启发式')}</span>${comp.fallback ? '<span class="tag tag-amber">已回退本地启发式</span>' : ''}</div></div>
+      <div><h3><span class="tag tag-gray">${String(idx).padStart(2, '0')}</span>AIGC 预检</h3><div class="component-bits"><span class="tag tag-violet">${esc(comp.providerLabel || comp.provider || '本地启发式')}</span>${comp.fallback ? '<span class="tag tag-amber">已回退本地启发式</span>' : ''}</div></div>
       <span class="badge badge-${band === 'high' ? 'danger' : band === 'medium' ? 'warn' : 'ok'}">疑似度 ${esc(score)} / 100 · ${esc(comp.bandLabel || '')}</span>
     </div>
     ${comp.summary ? `<p class="component-note">${esc(comp.summary)}</p>` : ''}
@@ -135,8 +147,12 @@ function aigcComponent(comp) {
     ${signals.length ? `<div class="subhead">可解释信号</div>
       <div class="table-wrap"><table class="table"><thead><tr><th>信号</th><th>方向</th><th>分值</th><th>说明</th></tr></thead>
       <tbody>${signals.map((s) => `<tr><td>${esc(s.label || s.key || '—')}</td><td>${s.impact === 'up' ? '<span class="badge badge-warn">可能升高</span>' : '<span class="badge badge-ok">可能降低</span>'}</td><td>${esc(s.score ?? '—')}</td><td class="muted">${esc(s.description || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${high.length ? `<div class="comp-tools">
+      <button type="button" class="filter-chip" data-filter-comp="aigc">${icon('eye')}只看高风险段落</button>
+      <span class="tiny">建议逐段核对下列段落的事实、引用与论证逻辑</span>
+    </div>` : ''}
     ${high.length ? `<div class="subhead">建议重点复核的段落 <span class="count">${high.length}</span></div>
-      ${high.slice(0, 8).map((p, i) => `<div class="fragment">
+      ${high.slice(0, 8).map((p, i) => `<div class="fragment" data-frag-level="${p.risk === 'high' ? 'high' : p.risk === 'medium' ? 'mid' : 'low'}">
         <div class="fragment-head"><span class="fragment-title"><span class="fragment-idx">#${i + 1}</span>段落疑似度 ${esc(p.score ?? '—')} <span class="badge badge-${p.risk === 'high' ? 'danger' : p.risk === 'medium' ? 'warn' : 'ok'}">${esc(p.risk || '')}</span></span></div>
         <div class="fragment-body">${esc(p.excerpt || '')}</div>
         ${(p.reasons || []).length ? `<div class="fragment-reason">${(p.reasons || []).slice(0, 4).map((r) => `<span>${esc(r)}</span>`).join('')}</div>` : ''}
@@ -146,25 +162,71 @@ function aigcComponent(comp) {
   </section>`;
 }
 
+function overallAdvice(summary) {
+  const maxSim = summary.maxSimilarity != null ? Number(summary.maxSimilarity) : null;
+  const band = summary.aigcBand;
+  const parts = [];
+  if (maxSim != null) {
+    if (maxSim >= 40) parts.push('存在较高文本相似风险，建议先逐条处理下方高相似片段，补足引用或重写表述。');
+    else if (maxSim >= 15) parts.push('发现中等相似片段，多数可能来自规范引用或常见表述，逐条核对即可，不必过度修改。');
+    else parts.push('未发现明显文本相似风险，可以继续核对引文格式、学校排版与论证完整性。');
+  }
+  if (band === 'high') parts.push('AIGC 风格疑似度偏高，建议重点复核模板化过渡与段落结构。');
+  else if (band === 'medium') parts.push('AIGC 风格疑似度中等，留意连接词堆叠与句长过于均匀的段落。');
+  if (!parts.length) parts.push('本次自查已完成，建议结合学校最新规范与导师意见人工复核。');
+  return parts.join('');
+}
+
 function renderCheckReport(report, summary) {
   const simCards = [];
   if (summary.paperpassSimilarity != null) simCards.push(metricCard('PaperPass 公共库', `${Number(summary.paperpassSimilarity).toFixed(1)}%`, '上游公共库相似度', scoreLevel(summary.paperpassSimilarity)));
   if (summary.academicSimilarity != null) simCards.push(metricCard('公开学术源', `${Number(summary.academicSimilarity).toFixed(1)}%`, '仅比对题录与摘要', scoreLevel(summary.academicSimilarity)));
   if (summary.privateSimilarity != null) simCards.push(metricCard('自建库互查', `${Number(summary.privateSimilarity).toFixed(1)}%`, '纵向库内比对', scoreLevel(summary.privateSimilarity)));
   if (summary.aigcScore != null) simCards.push(metricCard('AIGC 疑似度', `${Number(summary.aigcScore).toFixed(1)}`, summary.aigcBandLabel || '写作风格自检', summary.aigcBand === 'high' ? 'high' : summary.aigcBand === 'medium' ? 'medium' : 'low'));
+  const maxSim = summary.maxSimilarity != null ? Number(summary.maxSimilarity) : null;
+  const gaugeValue = maxSim != null ? maxSim : (summary.aigcScore != null ? Number(summary.aigcScore) : 0);
+  const gaugeLabel = maxSim != null ? '最高相似度' : (summary.aigcScore != null ? 'AIGC 疑似度' : '自查完成');
+  const overallLevel = summary.overallLevel === 'unknown' ? 'low' : summary.overallLevel || 'low';
+  const gaugeColor = overallLevel === 'high' ? 'var(--danger)' : overallLevel === 'medium' ? 'var(--warn)' : 'var(--ok)';
+  const components = [
+    report.paperpass && report.paperpass.status !== 'not_selected' ? 'paperpass' : null,
+    report.academic && report.academic.status !== 'not_selected' ? 'academic' : null,
+    report.private && report.private.status !== 'not_selected' ? 'private' : null,
+    report.aigc && report.aigc.status !== 'not_selected' ? 'aigc' : null,
+  ].filter(Boolean);
+  const priorities = [];
+  if ((summary.failedComponents || []).length) priorities.push(`未完成：${summary.failedComponents.map((k) => CHECK_SHORT[k] || k).join('、')}`);
+  if (summary.sourcesCount) priorities.push(`命中来源 ${summary.sourcesCount} 个`);
+  if (summary.fragmentsCount) priorities.push(`命中片段 ${summary.fragmentsCount} 个`);
+  if (summary.aigcScore != null) priorities.push(`AIGC 疑似度 ${Number(summary.aigcScore).toFixed(0)} / 100`);
+  let idx = 1;
   return `
-    <div class="metric-grid">${simCards.join('')}
-      <div class="metric-card ${levelClass(summary.overallLevel === 'unknown' ? 'low' : summary.overallLevel)} overall-metric">
-        <div class="metric-head"><span>综合风险</span><span class="overall-badge badge-${summary.overallLevel === 'high' ? 'danger' : summary.overallLevel === 'medium' ? 'warn' : summary.overallLevel === 'unknown' ? 'muted' : 'ok'}">${esc(summary.overallLabel || '—')}</span></div>
-        <div class="metric-value" style="font-size:20px">最高文本相似度 ${summary.maxSimilarity != null ? `${esc(summary.maxSimilarity)}%` : '—'}</div>
-        <div class="metric-sub">共命中 ${esc(summary.sourcesCount ?? 0)} 个来源 / ${esc(summary.fragmentsCount ?? 0)} 个片段</div>
+    <div class="overall-panel report-overall">
+      <div class="gauge" style="--gauge-pct:${Math.max(0, Math.min(100, gaugeValue))};--gauge-color:${gaugeColor}">
+        <div class="gauge-inner"><strong>${maxSim != null ? `${gaugeValue.toFixed(1)}%` : (summary.aigcScore != null ? gaugeValue.toFixed(0) : '✓')}</strong><span>${esc(gaugeLabel)}</span></div>
+      </div>
+      <div class="overall-copy">
+        <div class="row-wrap mb-8"><h2 style="margin:0">${esc(summary.overallLabel || '自查完成')}</h2><span class="badge badge-${overallLevel === 'high' ? 'danger' : overallLevel === 'medium' ? 'warn' : 'ok'}">${esc(summary.overallLabel || '已完成')}</span></div>
+        <p>${esc(overallAdvice(summary))}</p>
+        ${priorities.length ? `<div class="priority-list">${priorities.map((p) => `<span class="priority-pill">${icon('info')}${esc(p)}</span>`).join('')}</div>` : ''}
       </div>
     </div>
+    <div class="metric-grid">${simCards.join('')}</div>
     ${(summary.failedComponents || []).length ? `<div class="banner banner-danger mb-16">${icon('alert')}<div>未完成检测项：${summary.failedComponents.map((k) => esc(CHECK_LABELS[k] || k)).join('、')}，详情见各检测项说明${summary.refundCents ? `；已自动退款 ${fmtMoney(summary.refundCents)}` : ''}。</div></div>` : ''}
-    ${similarityComponent('paperpass', report.paperpass)}
-    ${similarityComponent('academic', report.academic)}
-    ${similarityComponent('private', report.private)}
-    ${aigcComponent(report.aigc)}
+    ${components.length ? `<div class="report-nav" aria-label="报告目录">
+      <span class="priority-pill" style="border-style:dashed">${icon('list')}报告目录</span>
+      ${components.map((k) => `<a href="#sec-${k}">${icon(k === 'aigc' ? 'sparkles' : 'fileCheck')}<b>${esc(CHECK_SHORT[k] || k)}</b>${k === 'paperpass' && summary.paperpassSimilarity != null ? `${Number(summary.paperpassSimilarity).toFixed(1)}%` : ''}${k === 'academic' && summary.academicSimilarity != null ? `${Number(summary.academicSimilarity).toFixed(1)}%` : ''}${k === 'private' && summary.privateSimilarity != null ? `${Number(summary.privateSimilarity).toFixed(1)}%` : ''}${k === 'aigc' && summary.aigcScore != null ? `${Number(summary.aigcScore).toFixed(0)}` : ''}</a>`).join('')}
+    </div>
+    <div class="match-legend" aria-label="标注说明">
+      <span><i class="legend-high"></i>高风险 / 建议优先处理</span>
+      <span><i class="legend-mid"></i>中风险 / 逐条核对</span>
+      <span><i class="legend-low"></i>低风险 / 参考</span>
+      <span style="margin-left:auto">${icon('info', '')} 相似度与 AIGC 均为自查指标，不是官方结论</span>
+    </div>` : ''}
+    ${similarityComponent('paperpass', report.paperpass, idx++)}
+    ${similarityComponent('academic', report.academic, idx++)}
+    ${similarityComponent('private', report.private, idx++)}
+    ${aigcComponent(report.aigc, idx++)}
   `;
 }
 
@@ -189,7 +251,7 @@ function renderBatchReport(report, summary) {
     const pairs = Array.isArray(res.pairs) ? res.pairs : [];
     body = `
       <section class="component-card">
-        <div class="component-head"><h3>横向互查 · 文档总览</h3><span class="meta-chip">${esc(res.documentCount ?? byDoc.length)} 篇文档 / ${esc(res.pairCount ?? pairs.length)} 组比对</span></div>
+        <div class="component-head"><h3><span class="tag tag-gray">01</span>横向互查 · 文档总览</h3><span class="meta-chip">${esc(res.documentCount ?? byDoc.length)} 篇文档 / ${esc(res.pairCount ?? pairs.length)} 组比对</span></div>
         <div class="table-wrap"><table class="table">
           <thead><tr><th>#</th><th>文档</th><th>最高相似度</th><th>平均相似度</th><th>最高匹配对象</th><th>命中字符</th></tr></thead>
           <tbody>${byDoc.map((d, i) => `<tr>
@@ -204,11 +266,11 @@ function renderBatchReport(report, summary) {
       </section>
       ${pairs.filter((p) => Number(p.similarity || 0) > 0 || (p.fragments || []).length).slice(0, 60).map((p, i) => `<section class="component-card">
         <div class="component-head">
-          <div><h3>#${i + 1} ${esc(p.docATitle || p.docAId || '文档 A')} ↔ ${esc(p.docBTitle || p.docBId || '文档 B')}</h3>
+          <div><h3><span class="tag tag-gray">${String(i + 2).padStart(2, '0')}</span>${esc(p.docATitle || p.docAId || '文档 A')} ↔ ${esc(p.docBTitle || p.docBId || '文档 B')}</h3>
           <div class="component-bits"><span class="meta-chip">命中约 ${esc(p.matchedChars ?? '—')} 字</span><span class="meta-chip">${(p.fragments || []).length} 个片段</span></div></div>
           <span class="badge badge-${Number(p.similarity || 0) >= 40 ? 'danger' : Number(p.similarity || 0) >= 15 ? 'warn' : 'ok'}">双向最大 ${Number(p.similarity || 0).toFixed(1)}%</span>
         </div>
-        ${renderFragments(p.fragments || [])}
+        ${renderFragments(p.fragments || [], p.similarity || 0)}
       </section>`).join('') || '<div class="empty-inline">未发现达到阈值的两两相似片段。</div>'}
     `;
   } else {
@@ -219,17 +281,29 @@ function renderBatchReport(report, summary) {
       const lvl = scoreLevel(sim);
       return `<section class="component-card">
         <div class="component-head">
-          <div><h3>#${i + 1} ${esc(d.title || d.docId || '未命名文档')}</h3>
+          <div><h3><span class="tag tag-gray">${String(i + 1).padStart(2, '0')}</span>${esc(d.title || d.docId || '未命名文档')}</h3>
           <div class="component-bits"><span class="meta-chip">${esc(d.wordCount ?? 0)} 字</span>${lib.note ? `<span class="meta-chip">${esc(lib.note)}</span>` : ''}</div></div>
           <span class="badge badge-${lvl === 'high' ? 'danger' : lvl === 'mid' ? 'warn' : 'ok'}">库内相似度 ${sim.toFixed(1)}%</span>
         </div>
         ${renderSources(lib.sources)}
         <div class="subhead">命中片段 <span class="count">${(lib.fragments || []).length}</span></div>
-        ${renderFragments(lib.fragments || [])}
+        ${renderFragments(lib.fragments || [], sim)}
       </section>`;
     }).join('') || '<div class="empty-inline">没有可展示的文档结果。</div>';
   }
   return `<div class="metric-grid">${cards.join('')}</div>${body}`;
+}
+
+function bindReportInteractions(container) {
+  container.querySelectorAll('[data-filter-comp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.component-card');
+      if (!card) return;
+      const on = card.classList.toggle('focus-only');
+      btn.classList.toggle('active', on);
+      btn.innerHTML = `${icon(on ? 'check' : 'eye')}${on ? '已开启：只看重点片段' : (btn.dataset.filterComp === 'aigc' ? '只看高风险段落' : '只看需要复核的片段')}`;
+    });
+  });
 }
 
 export async function renderReport(app, taskId) {
@@ -264,7 +338,7 @@ export async function renderReport(app, taskId) {
   const shellHeader = (payload) => {
     const kindLabel = payload.kind === 'library_batch' ? '自建库批量互查报告' : '论文检测报告';
     document.title = `${kindLabel} · PaperForge`;
-    const titleEl = main.closest('.shell')?.querySelector('.topbar-title span');
+    const titleEl = main.closest('.shell')?.querySelector('.topbar-title > span:first-child');
     const crumbEl = main.closest('.shell')?.querySelector('.topbar-title .crumb');
     if (titleEl) titleEl.textContent = kindLabel;
     if (crumbEl) crumbEl.textContent = `/ ${payload.fileName || taskId}`;
@@ -321,16 +395,16 @@ export async function renderReport(app, taskId) {
     let toolbar = '';
     if (completed && report) {
       body = payload.kind === 'library_batch' ? renderBatchReport(report, summary) : renderCheckReport(report, summary);
-      toolbar = `<button class="btn btn-ghost btn-sm" data-dl="html">${icon('download')}HTML</button>
-        <button class="btn btn-ghost btn-sm" data-dl="md">${icon('download')}Markdown</button>
+      toolbar = `<button class="btn btn-primary btn-sm report-export-primary" data-dl="docx">${icon('fileText')}导出 Word</button>
         <button class="btn btn-ghost btn-sm" data-dl="pdf">${icon('download')}PDF</button>
-        <button class="btn btn-ghost btn-sm" data-dl="docx">${icon('download')}Word</button>
+        <button class="btn btn-ghost btn-sm" data-dl="html">${icon('download')}HTML</button>
+        <button class="btn btn-ghost btn-sm" data-dl="md">${icon('download')}Markdown</button>
         <button class="btn btn-ghost btn-sm" data-dl="json">${icon('download')}JSON</button>`;
     } else if ((status === 'failed' || status === 'expired') && summary && Object.keys(summary).length) {
       body = `<div class="metric-grid">${payload.kind === 'library_batch'
         ? metricCard('状态', reportStatusText(payload), payload.message || '', 'high')
         : metricCard('PaperPass', summary.paperpassSimilarity != null ? `${summary.paperpassSimilarity}%` : '未完成', summary.failedComponents?.map((k) => CHECK_SHORT[k] || k).join(' / ') || '', 'high')}
-      </div>${report && payload.kind === 'check' ? `<div class="mt-16">${similarityComponent('paperpass', report.paperpass)}${similarityComponent('academic', report.academic)}${similarityComponent('private', report.private)}${aigcComponent(report.aigc)}</div>` : ''}`;
+      </div>${report && payload.kind === 'check' ? `<div class="mt-16">${similarityComponent('paperpass', report.paperpass, 1)}${similarityComponent('academic', report.academic, 2)}${similarityComponent('private', report.private, 3)}${aigcComponent(report.aigc, 4)}</div>` : ''}`;
     }
 
     const disclaimers = [
@@ -341,36 +415,40 @@ export async function renderReport(app, taskId) {
     ];
 
     main.innerHTML = `
-      <div class="between mb-16">
+      <div class="report-top">
         <a class="btn btn-ghost btn-sm" href="#/records">${icon('arrowLeft')}返回我的记录</a>
-        <div class="row-wrap" style="gap:8px">
+        <div class="report-toolbar">
           ${toolbar}
           <button class="btn btn-ghost btn-sm" id="report-refresh">${icon('refresh')}刷新</button>
-          <button class="btn btn-danger-soft btn-sm" id="report-delete">${icon('trash')}删除记录</button>
+          <button class="btn btn-danger-soft btn-sm" id="report-delete">${icon('trash')}删除</button>
         </div>
       </div>
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <h3>${esc(kindLabel)} · ${esc(payload.fileName || taskId)}</h3>
-            <div class="hint">任务编号 <span class="mono">${esc(payload.taskId)}</span> · 状态：${esc(reportStatusText(payload))}</div>
+      <article class="report-shell">
+        <header class="report-hero">
+          <div class="report-hero-top">
+            <div style="min-width:0">
+              <div class="report-kicker">${esc(kindLabel)} · 提交前自查报告</div>
+              <h1 class="report-title">${esc(payload.fileName || taskId)}</h1>
+              <div class="report-title-sub">报告编号 <span class="mono">${esc(payload.taskId)}</span> · 状态：${esc(reportStatusText(payload))}</div>
+            </div>
+            <div class="row-wrap" style="gap:6px">${taskStatusBadge(status === 'completed' ? 'completed' : status === 'failed' ? 'failed' : status === 'expired' ? 'expired' : status === 'unpaid' || status === 'pending_payment' ? 'pending_payment' : 'running')}${order ? `<a class="badge badge-info" href="#/pay/${encodeURIComponent(order.orderNo)}">${icon('creditCard')}订单 ${esc(order.orderNo)} · ${esc(order.purposeLabel || order.purpose)}</a>` : ''}</div>
           </div>
-          <div class="row-wrap" style="gap:6px">${taskStatusBadge(status === 'completed' ? 'completed' : status === 'failed' ? 'failed' : status === 'expired' ? 'expired' : status === 'unpaid' || status === 'pending_payment' ? 'pending_payment' : 'running')}${order ? `<a class="badge badge-info" href="#/pay/${encodeURIComponent(order.orderNo)}">${icon('creditCard')}订单 ${esc(order.orderNo)} · ${esc(order.purposeLabel || order.purpose)}</a>` : ''}</div>
-        </div>
-        <div class="card-body">
-          <div class="meta-row mb-16">${metaBits}</div>
+          <div class="meta-row">${metaBits}</div>
+        </header>
+        <div class="report-body">
           ${statusBanner}
           ${refundHtml}
           ${libAddedHtml}
           ${body}
-          ${completed ? `<details class="details-box mt-24"><summary>${icon('globe')}查看原始 JSON 报告结构</summary><pre class="json-pre">${esc(JSON.stringify(report, null, 2))}</pre></details>` : ''}
+          ${completed ? `<details class="details-box mt-24"><summary>${icon('globe')}查看原始 JSON 报告结构（供二次开发或核查）</summary><pre class="json-pre">${esc(JSON.stringify(report, null, 2))}</pre></details>` : ''}
           <div class="disclaimer-box mt-24">
             <div class="disclaimer-title">${icon('shield')}声明与使用边界</div>
             <ul>${[...new Set(disclaimers)].map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
           </div>
         </div>
-      </section>`;
+      </article>`;
 
+    bindReportInteractions(main);
     main.querySelectorAll('[data-dl]').forEach((btn) => btn.addEventListener('click', () => download(btn.dataset.dl)));
     main.querySelector('#report-refresh').addEventListener('click', () => load(true));
     main.querySelector('#report-delete').addEventListener('click', deleteRecord);

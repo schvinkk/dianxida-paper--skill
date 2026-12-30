@@ -8,10 +8,10 @@ const NAV = [
     { key: 'home', label: '检测工作台', href: '#/home', icon: 'home' },
     { key: 'records', label: '我的记录', href: '#/records', icon: 'fileCheck' },
   ]},
-  { group: '学术工具', items: [
-    { key: 'libraries', label: '自建库互查', href: '#/libraries', icon: 'library' },
-    { key: 'rewrite', label: '辅助改写', href: '#/rewrite', icon: 'edit' },
+  { group: '写作与格式', items: [
     { key: 'format', label: '学校规则排版', href: '#/format', icon: 'layout' },
+    { key: 'rewrite', label: '辅助改写', href: '#/rewrite', icon: 'edit' },
+    { key: 'libraries', label: '自建库互查', href: '#/libraries', icon: 'library' },
   ]},
   { group: '平台', items: [
     { key: 'admin', label: '管理后台', href: '#/admin', icon: 'settings', adminOnly: true },
@@ -21,6 +21,13 @@ const NAV = [
   ]},
 ];
 
+function isActive(active, key) {
+  return active === key
+    || (active === 'library' && key === 'libraries')
+    || (active === 'report' && key === 'records')
+    || (active === 'pay' && key === 'records');
+}
+
 export function sidebarHtml(active) {
   const state = getState();
   const groups = NAV.map((g) => {
@@ -28,7 +35,7 @@ export function sidebarHtml(active) {
     if (!items.length) return '';
     return `<div class="nav-group">
       <div class="nav-label">${esc(g.group)}</div>
-      ${items.map((it) => `<a class="nav-item ${active === it.key || (active === 'library' && it.key === 'libraries') || (active === 'report' && it.key === 'records') || (active === 'pay' && it.key === 'records') ? 'active' : ''}" href="${it.href}">
+      ${items.map((it) => `<a class="nav-item ${isActive(active, it.key) ? 'active' : ''}" href="${it.href}">
         ${icon(it.icon)}<span>${esc(it.label)}</span>${it.key === 'admin' ? '<span class="nav-badge">Admin</span>' : ''}
       </a>`).join('')}
     </div>`;
@@ -37,10 +44,11 @@ export function sidebarHtml(active) {
       <span class="brand-mark">PF</span>
       <span class="brand-text"><strong>PaperForge</strong><span>论文工坊</span></span>
     </a>
+    <a class="side-cta" href="#/home">${icon('upload')}新建一次检测</a>
     ${groups}
     <div class="sidebar-footer">
-      <div class="side-trust">${icon('shield')}原始上传文件仅内存解析，不落盘</div>
-      <div>v${esc(state.health?.version || '1.1.0')} · ${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</div>
+      <div class="side-trust-card">${icon('shield')}<div><b style="color:var(--ink-2)">原文不落盘</b><br>上传文件仅内存解析，不接知网，检测失败自动退款。</div></div>
+      <div class="sidebar-meta"><span>v${esc(state.health?.version || '1.2.0')}</span><span>${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</span></div>
       <a href="/api/docs" target="_blank" rel="noopener">OpenAPI 接口文档 ↗</a>
     </div>`;
 }
@@ -48,6 +56,7 @@ export function sidebarHtml(active) {
 export function mountShell(app, { active = 'home', title = '', subtitle = '', showFooter = true } = {}) {
   const state = getState();
   const user = state.user;
+  const mobileActive = (key) => isActive(active, key) ? 'active' : '';
   app.innerHTML = `<div class="shell" id="shell">
     <aside class="sidebar" id="sidebar">${sidebarHtml(active)}</aside>
     <div class="nav-mask" id="nav-mask"></div>
@@ -57,7 +66,7 @@ export function mountShell(app, { active = 'home', title = '', subtitle = '', sh
         <div class="topbar-title"><span>${esc(title || 'PaperForge 论文工坊')}</span>${subtitle ? `<span class="crumb">/ ${esc(subtitle)}</span>` : ''}</div>
         <div class="topbar-spacer"></div>
         <div class="topbar-actions">
-          <a class="btn btn-ghost btn-sm hide-sm" href="#/privacy">${icon('shield')}隐私承诺</a>
+          <span class="topbar-date hide-sm">${icon('shield')}仅做提交前自查</span>
           ${user ? `<button class="user-chip" id="user-chip" aria-label="账号菜单">
               <span class="avatar">${esc((user.name || user.email || 'U').slice(0, 1).toUpperCase())}</span>
               <span style="text-align:left;display:flex;flex-direction:column;line-height:1.25"><span class="u-name">${esc(user.name || user.email)}</span><span class="u-role">${isAdmin() ? '平台管理员' : '已登录'}</span></span>
@@ -66,6 +75,12 @@ export function mountShell(app, { active = 'home', title = '', subtitle = '', sh
       </header>
       <main class="content" id="main-content"></main>
     </div>
+    <nav class="mobile-tabbar" aria-label="快捷导航">
+      <a class="${mobileActive('home')}" href="#/home">${icon('home')}<span>检测</span></a>
+      <a class="${mobileActive('format')}" href="#/format">${icon('layout')}<span>排版</span></a>
+      <a class="${mobileActive('rewrite')}" href="#/rewrite">${icon('edit')}<span>改写</span></a>
+      <a class="${mobileActive('records')}" href="#/records">${icon('fileCheck')}<span>记录</span></a>
+    </nav>
   </div>`;
 
   const shell = app.querySelector('#shell');

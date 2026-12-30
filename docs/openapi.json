@@ -3,7 +3,7 @@
   "info": {
     "title": "PaperForge 论文工坊 API",
     "description": "论文一站式平台：学校规则排版、查重预检、自建库纵横互查、AIGC 预检、辅助改写、支付订单与后台管理。",
-    "version": "1.1.1"
+    "version": "1.2.0"
   },
   "paths": {
     "/api/health": {
@@ -2231,6 +2231,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",

@@ -82,6 +82,17 @@ export async function renderRewrite(app) {
     const estCents = chars ? Math.ceil(chars * unit / 1000) : 0;
     const activePending = activeOrderNo && orderInfo && orderInfo.status === 'pending';
     main.innerHTML = `
+      <header class="page-head" style="margin-bottom:16px">
+        <div>
+          <div class="section-eyebrow">辅助改写 · 只改表达，不改原意</div>
+          <h1 style="margin-top:8px">换一种说法，把意思说清楚。</h1>
+          <div class="sub">针对模板化表达、重复句式与生硬衔接做可解释润色，自动保护数字、单位、引用标注、引号内容与专有名词；支持粘贴文本或上传 Word 文档。</div>
+        </div>
+        <div class="page-actions">
+          <span class="promise-chip">${icon('lock')}原文本不保存</span>
+          <span class="promise-chip">${icon('fileText')}Word 按段保留格式</span>
+        </div>
+      </header>
       ${restoreNotice ? `<div class="banner ${activePending ? 'banner-warn' : 'banner-info'} mb-16">${icon(activePending ? 'creditCard' : 'info')}<div style="flex:1">${esc(restoreNotice)}</div>${activePending ? `<a class="btn btn-primary btn-sm" href="#/pay/${encodeURIComponent(activeOrderNo)}">${icon('arrowRight')}去支付</a>` : ''}</div>` : ''}
       ${activeOrderNo && orderInfo && orderInfo.status === 'paid' && !orderInfo.consumedAt ? `<div class="banner banner-success mb-16">${icon('check')}<div>订单 <span class="mono">${esc(activeOrderNo)}</span> 已支付，可继续完成本次改写（请使用与下单时相同的原文与模式）。</div></div>` : ''}
       <div class="tabs mb-16" id="rw-tabs">

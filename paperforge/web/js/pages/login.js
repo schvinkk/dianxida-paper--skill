@@ -20,27 +20,28 @@ export async function renderLogin(app) {
     document.title = `${mode === 'login' ? '登录' : '注册'} · PaperForge 论文工坊`;
     app.innerHTML = `<div class="auth-page">
       <aside class="auth-aside">
-        <a class="brand" href="#/home" style="color:#fff">
+        <a class="brand" href="#/home">
           <span class="brand-mark">PF</span>
-          <span class="brand-text"><strong>PaperForge</strong><span style="color:#93a5d7">论文工坊</span></span>
+          <span class="brand-text"><strong>PaperForge</strong><span>论文工坊</span></span>
         </a>
         <div>
-          <h1>论文合规与效率，<br>一次做对。</h1>
-          <p>从学校规则排版到四维查重预检、自建库纵横互查、AIGC 预检与辅助改写，覆盖毕业论文交付前的每一个关键环节。</p>
+          <h1>把论文交出去之前，<br>先把每一步走稳。</h1>
+          <p>一个为毕业生、研究生与指导教师准备的论文自查工作台：从学校规则排版，到公开学术源预检、自建库互查、AIGC 风格自检与辅助改写，在一个地方完成。</p>
           <div class="auth-points">
             <div class="auth-point">${icon('shield')}原文件与检测文本仅内存解析，不落盘存储</div>
-            <div class="auth-point">${icon('layers')}PaperPass 公共库 · 公开学术源 · 自建库 · AIGC 四维预检</div>
-            <div class="auth-point">${icon('layout')}内置滇西应用技术大学等学校排版规则，可上传要求文档自动解析</div>
+            <div class="auth-point">${icon('layers')}公开学术源 · 自建库 · AIGC 预检 · PaperPass（高级版）</div>
+            <div class="auth-point">${icon('layout')}内置滇西应用技术大学规则，可上传学校要求 Word 自动解析</div>
             <div class="auth-point">${icon('library')}班级自建库纵横互查，支持套餐次数与失败自动退款</div>
           </div>
         </div>
-        <div class="small" style="color:#8fa4d8;position:relative;z-index:1">学术诚信工具 · 检测结果仅供写作自检，不替代学校官方结论</div>
+        <div class="small" style="color:#b9d0c8;position:relative;z-index:1">学术诚信工具 · 检测结果仅供写作自检，不替代学校官方结论</div>
       </aside>
       <main class="auth-main">
         <div class="auth-card">
           <a class="auth-back" href="#/home">${icon('arrowLeft')}返回工作台</a>
-          <h2>${mode === 'login' ? '欢迎回来' : '创建 PaperForge 账号'}</h2>
-          <p class="sub">${mode === 'login' ? '登录后管理检测记录、自建库与排版任务' : '注册后即可上传论文获取检测报价与报告'}</p>
+          <div class="section-eyebrow" style="margin-bottom:6px">${mode === 'login' ? '欢迎回来' : '开始使用'}</div>
+          <h2>${mode === 'login' ? '登录 PaperForge' : '创建你的论文工坊账号'}</h2>
+          <p class="sub">${mode === 'login' ? '登录后继续管理检测记录、自建库与排版任务' : '注册后即可上传论文获取检测报价与可编辑报告'}</p>
           <form id="auth-form" class="stack" novalidate>
             <div id="auth-error" class="form-error hidden"></div>
             ${mode === 'register' ? `<div class="field">

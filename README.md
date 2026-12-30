@@ -2,8 +2,9 @@
 
 > 论文排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 可商用计费平台
 > **一个仓库，五种形态：AI Agent Skill / CLI / Web 工作台 / HTTP API / JavaScript SDK**
+> **v1.2「纸上书房」学术界面：暖纸底、松墨绿与赭石点缀，去 AI 味的排版与三步向导**
 
-[![CI](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/paperforge/actions/workflows/ci.yml)
+[![CI](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 
@@ -11,13 +12,23 @@
 
 ## 界面实拍
 
-| 工作台首页 · 检测与排版入口 | 自建库纵横互查 |
+| 检测工作台 · 三步自查与费用预估 | 检测报告 · 仪表盘 / 片段定位 / 导出 Word |
 | --- | --- |
-| ![首页](docs/assets/home.png) | ![自建库互查](docs/assets/libraries.png) |
-| **辅助改写 · 文本 / Word 三档模式** | **学校规则排版 · 内置与上传规则** |
-| ![辅助改写](docs/assets/rewrite.png) | ![学校规则排版](docs/assets/format.png) |
+| ![首页](docs/assets/home.png) | ![检测报告](docs/assets/report.png) |
+| **学校规则排版 · 四步向导与规则预览** | **自建库互查 · 纵向 / 横向与班级套餐** |
+| ![学校规则排版](docs/assets/format.png) | ![自建库互查](docs/assets/libraries.png) |
+| **辅助改写 · 只改表达，不改原意** | **登录 / 注册 · 书封式品牌页** |
+| ![辅助改写](docs/assets/rewrite.png) | ![登录](docs/assets/login.png) |
 
-<sub>真实运行界面截图（v1.1.0 本地服务，1440×900 视口，已登录演示账号）。</sub>
+<sub>v1.2.0 工作台界面（1440×900 视口，已登录演示账号与演示数据）；移动端 390px 见 [`docs/assets/home-mobile.png`](docs/assets/home-mobile.png)。</sub>
+
+### v1.2 界面与可用性升级（纸上书房 · Academic Atelier）
+
+- **去 AI 味的学术视觉**：暖纸底 `#f4f1e8` + 纸张白 `#fffdf8`、松墨绿主色 `#23564f`、赭石点缀 `#c0643b`；标题用衬线/宋体、正文用无衬线，细边框与低阴影替代深蓝渐变。浅色纸感侧栏配 `PF` 印章 Logo 与「原文不落盘」信任卡；移动端提供底部 4 项 tabbar 与抽屉导航；无外部字体或 CDN，子路径部署可用。
+- **首页三步工作台**：① 拖拽/点击上传（`.docx/.pdf/.txt/.md`，TXT/MD 本地估字数并即时估算费用）→ ② 选择版本与检测项（标准版默认可用；高级版 / PaperPass 单独标注「高级版专享 · 接通上游后开售」并在不可售时禁用）→ ③ 核对方案与隐私说明后提交。**修复旧版上传不携带 `tier`、默认勾选 PaperPass 却触发 `422 tier_not_allowed` 的阻断问题**；右侧固定栏实时展示精确报价来源、工具入口、价目速览与最近检测。
+- **报告页**：conic 仪表盘展示最高相似度与 AIGC 疑似度，自动生成「优先复核」清单与锚点目录；每个检测项独立编号、提供商状态、来源表、命中片段高亮与免责声明；支持「只看需要复核的片段 / 只看高风险段落」；**导出 Word 作为主按钮**，并列 PDF / HTML / Markdown / JSON。
+- **学校规则排版页**：四步向导（规则选择 → 上传论文 → 封面/页眉信息 → 生成）+ 右侧 sticky 规则预览（A4 页面边距示意图、字体字号行距、正文样张、自动处理清单）；可折叠的「上传学校要求 Word 解析规则」区附解析证据表；支持三线表、排版预检（不下载）与「生成排版稿并下载 Word」，下方展示 6 项校验报告、分节表、原文完整性校验与提醒。
+- **其余页面**：我的记录、自建库列表/详情、辅助改写统一采用编辑式页头与纸上书房卡片；登录页改为书封式深松绿品牌栏；新增 `tests/test_web_workbench_contract.py` 守住上传传 `tier`、版本门控、Word 导出与排版预检等主链路契约。
 
 PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则），同时补齐了从**上传 → 检测 → 支付 → 报告 → 后台管理 → 隐私合规**的完整商业闭环，可直接作为论文工具站/小程序/公众号/企业内部系统的后端与工作台使用。
 
@@ -50,7 +61,7 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 
 - 与 Python 版同口径：k=13 字符 n-gram、最小命中 16 字、AIGC 启发式 2.0 的 9 类信号、改写保护规则一致。
 - 指纹哈希改用 64 位 FNV-1a（浏览器无同步 BLAKE2）；不含 PDF 解析与需要服务端密钥的外部通道。
-- 测试：`node --test web-engine/test/engine.test.mjs`（17 项）。详见 [`web-engine/README.md`](web-engine/README.md)。
+- 测试：`node --test web-engine/test/engine.test.mjs`（19 项）。详见 [`web-engine/README.md`](web-engine/README.md)。
 
 ---
 
@@ -119,7 +130,7 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 ### 本地一键启动（Python 3.10+）
 
 ```bash
-git clone https://github.com/schvinkk/paperforge.git
+git clone https://github.com/schvinkk/kk-paperforge.git
 cd paperforge
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
@@ -183,9 +194,9 @@ paperforge report --result out/我的论文_结果.json --html re.html --pdf re.
 
 ## Web 工作台
 
-- 学生端：`/#/home` 上传首页与检测类型/价格预估 → `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 双/四维报告与 HTML/MD/PDF/**Word**/JSON 下载 → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口与文档/批量互查/成员/套餐/设置 → `/#/rewrite` 辅助改写（文本/Word）→ `/#/format` 排版与规则解析 → `/#/privacy` 隐私说明与投诉。
+- 学生端：`/#/home` 三步工作台（上传 → 版本与检测项 → 核对提交，自动按版本门控 PaperPass）→ `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 仪表盘总览 + 逐项报告，支持只看需复核片段，导出 **Word（主按钮，可编辑）** / PDF / HTML / Markdown / JSON → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口，详情含文档导入/批量纵向互查/横向互查/成员/班级套餐/设置 → `/#/rewrite` 辅助改写（文本/Word，自动保护数字、引用与专有名词）→ `/#/format` 四步排版向导（内置/自定义规则、上传学校要求 Word 解析、排版预检、生成并下载 Word、校验报告）→ `/#/privacy` 隐私说明与投诉。
 - 管理后台：`/#/admin`（需管理员登录），含运营总览、价格与限价提醒、订单/退款、任务重试、排版规则 CRUD、上游配置与测试、隐私开关与清理、投诉/用户/自建库/审计。
-- 前端为**零构建、零第三方 JS 依赖**的原生 SPA（`paperforge/web/`），由后端直接托管，Docker/单进程即可运行。
+- 前端为**零构建、零第三方 JS 依赖**的原生 SPA（`paperforge/web/`），资源使用相对路径 `./assets/...`，由后端直接托管，Docker / 单进程 / 子路径反向代理均可运行；移动端自适应并提供底部导航。
 
 ---
 
@@ -253,14 +264,17 @@ Dockerfile docker-compose.yml .env.example pyproject.toml
 ## 测试
 
 ```bash
-# Python：核心引擎 + 平台 + CLI + 报告/安全 + 文档契约（59 项）
+# Python：核心引擎 + 平台 + CLI + 报告/安全 + 文档契约 + Web 契约（71 项）
 python -m pytest tests -q
+
+# 浏览器/边缘端引擎（19 项）
+node --test web-engine/test/engine.test.mjs
 
 # JavaScript SDK（4 项）
 node --test sdk/paperforge-api.test.mjs
 ```
 
-CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。
+CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。前端主链路契约测试见 [`tests/test_web_workbench_contract.py`](tests/test_web_workbench_contract.py)（上传携带 `tier`、版本门控、报告 Word 导出、排版预检）。
 
 ---
 
@@ -275,6 +289,7 @@ CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、N
 ## 文档导航
 
 - [架构设计](docs/ARCHITECTURE.md)
+- [UI/UX 标杆分析（v1.2 纸上书房）](docs/BENCHMARK-UI.md)
 - [HTTP API 契约](docs/API.md) · [OpenAPI 快照](docs/openapi.json)
 - [网站接入指南](docs/INTEGRATION.md)
 - [部署与运维](docs/DEPLOYMENT.md)
