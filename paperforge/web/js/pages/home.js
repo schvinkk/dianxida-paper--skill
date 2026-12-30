@@ -257,7 +257,11 @@ export async function renderHome(app) {
           <div class="tool-list">
             <a class="tool-row" href="#/preflight">
               <span class="tr-icon bg-teal">${icon('clipboardCheck')}</span>
-              <span class="tr-body"><b>免费论文体检 <span class="tag tag-green">免登录</span></b><span>结构 / 引用 / 行文 / 规范四维自检，给出优先修改清单</span></span>${icon('chevronRight')}
+              <span class="tr-body"><b>免费论文体检 <span class="tag tag-green">2.0</span></b><span>结构 / 引用 / 行文 / 规范自检，可下载可编辑 Word 报告</span></span>${icon('chevronRight')}
+            </a>
+            <a class="tool-row" href="#/refs">
+              <span class="tr-icon bg-amber">${icon('quote')}</span>
+              <span class="tr-body"><b>参考文献工坊 <span class="tag tag-green">免费</span></b><span>统一 GB/T 7714 常见格式，查重复、缺项与编号，可导出 Word</span></span>${icon('chevronRight')}
             </a>
             <a class="tool-row" href="#/format">
               <span class="tr-icon bg-teal">${icon('layout')}</span>
@@ -299,25 +303,31 @@ export async function renderHome(app) {
 
     <div class="tools-strip">
       <a class="tool-tile tool-tile-preflight" href="#/preflight">
-        <span class="tt-top"><span class="tt-icon bg-teal">${icon('clipboardCheck')}</span><span class="tt-index">00 / PREFLIGHT</span></span>
+        <span class="tt-top"><span class="tt-icon bg-teal">${icon('clipboardCheck')}</span><span class="tt-index">00 / PREFLIGHT 2.0</span></span>
         <h3>免费论文体检 <span class="tag tag-green">免登录</span></h3>
-        <p>上传论文 10–30 秒拿到四维体检单：章节结构、引用对应、行文节奏与占位符，按优先级告诉你先改哪几处。</p>
+        <p>上传论文 10–30 秒拿到四维体检单：章节与摘要关键词、引用对应、行文表达与图表规范，可下载可编辑 Word 报告。</p>
         <span class="tt-link">免费体检 ${icon('arrowRight')}</span>
       </a>
+      <a class="tool-tile" href="#/refs">
+        <span class="tt-top"><span class="tt-icon bg-amber">${icon('quote')}</span><span class="tt-index">01 / REFERENCES</span></span>
+        <h3>参考文献工坊 <span class="tag tag-green">免登录</span></h3>
+        <p>粘贴文献列表或上传论文，自动统一 GB/T 7714 常见格式、补全类型标识、查重复与缺项，导出可编辑 Word 文献清单。</p>
+        <span class="tt-link">整理参考文献 ${icon('arrowRight')}</span>
+      </a>
       <a class="tool-tile" href="#/format">
-        <span class="tt-top"><span class="tt-icon bg-teal">${icon('layout')}</span><span class="tt-index">01 / FORMAT</span></span>
+        <span class="tt-top"><span class="tt-icon bg-teal">${icon('layout')}</span><span class="tt-index">02 / FORMAT</span></span>
         <h3>学校规则排版</h3>
         <p>内置滇西应用技术大学等规则，自动分节、页眉页码、目录域、三线表，并逐段校验原文没有被改动。</p>
         <span class="tt-link">进入排版工作台 ${icon('arrowRight')}</span>
       </a>
       <a class="tool-tile" href="#/rewrite">
-        <span class="tt-top"><span class="tt-icon bg-amber">${icon('edit')}</span><span class="tt-index">02 / REWRITE</span></span>
+        <span class="tt-top"><span class="tt-icon bg-amber">${icon('edit')}</span><span class="tt-index">03 / REWRITE</span></span>
         <h3>辅助改写</h3>
         <p>针对模板化表达与重复句式做可解释润色，保护数字、单位、引用标注与公式；支持文本和 Word 文档。</p>
         <span class="tt-link">进入改写工作台 ${icon('arrowRight')}</span>
       </a>
       <a class="tool-tile" href="#/libraries">
-        <span class="tt-top"><span class="tt-icon bg-violet">${icon('library')}</span><span class="tt-index">03 / LIBRARY</span></span>
+        <span class="tt-top"><span class="tt-icon bg-violet">${icon('library')}</span><span class="tt-index">04 / LIBRARY</span></span>
         <h3>自建库纵横互查</h3>
         <p>建立班级库、往届库或课题组库；纵向逐篇比对、横向两两互查，命中片段精确到字符区间。</p>
         <span class="tt-link">进入自建库 ${icon('arrowRight')}</span>

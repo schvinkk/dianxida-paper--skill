@@ -28,6 +28,9 @@ from .profile import get_builtin_profile, list_builtin_profiles, load_profile, n
 from .providers.paperpass import PaperPassError, build_paperpass_provider
 from .report import build_batch_summary, build_check_summary, render_check_docx, render_check_html, render_check_md, render_check_pdf
 from .preflight import preflight_document
+from .preflight_docx import render_preflight_docx
+from .references import analyze_references, extract_references_from_document
+from .references_docx import render_references_docx
 from .rewrite import RewriteError, rewrite_docx, rewrite_text
 from .similarity import SimilarityEngine, SourceDocument
 from .text import DocumentParseError, mask_filename, parse_document
@@ -696,6 +699,8 @@ def _run_preflight(args) -> int:
         _write_json_file(args.json, report)
     if args.md:
         _write_bytes(args.md, report["markdown"].encode("utf-8"))
+    if args.docx:
+        _write_bytes(args.docx, render_preflight_docx(report))
     if args.json_stdout:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
@@ -707,6 +712,41 @@ def _run_preflight(args) -> int:
     print("优先修改清单：")
     for a in report["actions"]:
         print(f"  {a['priority']}. [{a['severity']}] {a['title']}：{a['detail']}")
+    if not args.no_disclaimer:
+        print(f"\n{report['disclaimer']}")
+    return 0
+
+
+def _run_refs(args) -> int:
+    if args.text:
+        text = args.text
+    elif args.file:
+        p = Path(args.file)
+        if not p.is_file():
+            raise DocumentParseError(f"文件不存在：{p}")
+        if p.suffix.lower() in {".docx", ".pdf"}:
+            text = extract_references_from_document(p.read_bytes(), p.name)
+        else:
+            text = p.read_text(encoding="utf-8-sig")
+    else:
+        raise DocumentParseError("请提供参考文献文件，或使用 --text 直接输入文本")
+    report = analyze_references(text)
+    if args.json:
+        _write_json_file(args.json, report)
+    if args.md:
+        _write_bytes(args.md, report.get("markdown", "").encode("utf-8"))
+    if args.docx:
+        _write_bytes(args.docx, render_references_docx(report))
+    if args.json_stdout:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    s = report["stats"]
+    print(f"参考文献整理：共识别 {s['total']} 条，已规范化 {s['normalizedCount']} 条，疑似重复 {s['duplicateCount']} 条")
+    print(f"自动补全类型标识 {s['typeInferredCount']} 条 · 缺少年份 {s['missingYearCount']} 条 · 缺少出处 {s['missingSourceCount']} 条")
+    for it in report.get("issues", []):
+        print(f"  - [{it['severity']}] {it['message']}")
+    print("\n规范化结果：")
+    print(report.get("formattedText") or "（无有效条目）")
     if not args.no_disclaimer:
         print(f"\n{report['disclaimer']}")
     return 0
@@ -744,13 +784,24 @@ def build_parser() -> argparse.ArgumentParser:
     _add_report_outputs(p_check)
     p_check.set_defaults(func=_run_check)
 
-    p_pre = sub.add_parser("preflight", help="免费论文体检（结构 / 引用 / 行文 / 占位符，本地离线）")
+    p_pre = sub.add_parser("preflight", help="免费论文体检（结构 / 引用 / 行文 / 规范，本地离线）")
     p_pre.add_argument("file", help="待体检文档（.docx / .pdf / .txt / .md）")
     p_pre.add_argument("--json", help="输出完整体检 JSON 路径")
     p_pre.add_argument("--md", help="输出 Markdown 体检报告路径")
+    p_pre.add_argument("--docx", help="输出可编辑 Word (.docx) 体检报告路径")
     p_pre.add_argument("--json-stdout", action="store_true", help="将完整体检 JSON 打印到标准输出")
     p_pre.add_argument("--no-disclaimer", action="store_true", help="终端摘要不打印免责声明")
     p_pre.set_defaults(func=_run_preflight)
+
+    p_refs = sub.add_parser("refs", help="参考文献工坊：规范化 GB/T 7714 常见格式、检查重复与缺项")
+    p_refs.add_argument("file", nargs="?", help="参考文献文件（.txt/.md 文献列表，或含“参考文献”章节的 .docx/.pdf）")
+    p_refs.add_argument("--text", help="直接输入参考文献文本（与 file 二选一）")
+    p_refs.add_argument("--docx", help="输出可编辑 Word (.docx) 文献清单路径")
+    p_refs.add_argument("--md", help="输出 Markdown 清单路径")
+    p_refs.add_argument("--json", help="输出完整结果 JSON 路径")
+    p_refs.add_argument("--json-stdout", action="store_true", help="将完整结果 JSON 打印到标准输出")
+    p_refs.add_argument("--no-disclaimer", action="store_true", help="终端摘要不打印免责声明")
+    p_refs.set_defaults(func=_run_refs)
 
     p_lib = sub.add_parser("library", help="自建库互查（本地文件离线模式）")
     lib_sub = p_lib.add_subparsers(dest="profile_action", required=True)

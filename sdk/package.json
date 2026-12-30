@@ -1,6 +1,6 @@
 {
   "name": "paperforge-api",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "PaperForge 论文工坊零依赖 JavaScript/TypeScript SDK（查重、AIGC 预检、自建库互查、改写、排版、支付与后台）",
   "main": "paperforge-api.js",
   "types": "paperforge-api.d.ts",

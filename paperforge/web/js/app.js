@@ -4,6 +4,7 @@ import { esc } from './ui.js';
 import { renderLogin } from './pages/login.js';
 import { renderHome } from './pages/home.js';
 import { renderPreflight } from './pages/preflight.js';
+import { renderRefs } from './pages/refs.js';
 import { renderPay } from './pages/pay.js';
 import { renderReport } from './pages/report.js';
 import { renderRecords } from './pages/records.js';
@@ -59,6 +60,7 @@ async function renderRoute() {
     case 'login': return renderLogin(app);
     case 'home': return renderHome(app);
     case 'preflight': return renderPreflight(app);
+    case 'refs': return renderRefs(app);
     case 'pay': {
       if (!sub) { navigate('/records', { replace: true }); return; }
       return renderPay(app, sub);

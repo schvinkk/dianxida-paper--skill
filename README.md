@@ -1,8 +1,8 @@
 # PaperForge 论文工坊
 
-> 免费论文体检 · 学校规则排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 可商用计费平台
+> 免费论文体检 2.0 · 参考文献工坊 · 学校规则排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 可商用计费平台
 > **一个仓库，五种形态：AI Agent Skill / CLI / Web 工作台 / HTTP API / JavaScript SDK**
-> **v1.3：免登录免费论文体检 + v1.2「纸上书房」学术界面（暖纸底、松墨绿与赭石点缀）**
+> **v2.0：免费论文体检 2.0（可编辑 Word 报告 + 修改前后对比）+ 参考文献工坊（GB/T 7714 规范化、查重与 Word 清单），延续「纸上书房」学术界面**
 
 [![CI](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -12,19 +12,30 @@
 
 ## 界面实拍
 
-| 免费论文体检 · 上传即用（免登录） | 免费论文体检 · 四维体检单与优先修改清单 |
+| 免费论文体检 · 上传即用（免登录） | 论文体检 2.0 · 四维体检单、优先修改清单与 Word 报告 |
 | --- | --- |
 | ![论文体检上传](docs/assets/preflight-upload.png) | ![论文体检报告](docs/assets/preflight.png) |
+| **参考文献工坊 · 粘贴或上传整理，前后对比示例** | **参考文献规范化清单 · 补全类型、重复与编号检查、导出 Word** |
+| ![参考文献工坊](docs/assets/refs.png) | ![参考文献规范化结果](docs/assets/refs-result.png) |
 | **检测工作台 · 三步自查与免费体检入口** | **检测报告 · 仪表盘 / 片段定位 / 导出 Word** |
 | ![首页](docs/assets/home.png) | ![检测报告](docs/assets/report.png) |
-| **学校规则排版 · 四步向导与规则预览** | **自建库互查 · 纵向 / 横向与班级套餐** |
-| ![学校规则排版](docs/assets/format.png) | ![自建库互查](docs/assets/libraries.png) |
-| **辅助改写 · 只改表达，不改原意** | **登录 / 注册 · 书封式品牌页** |
-| ![辅助改写](docs/assets/rewrite.png) | ![登录](docs/assets/login.png) |
+| **学校规则排版 · 四步向导与规则预览** | **辅助改写 · 只改表达，不改原意** |
+| ![学校规则排版](docs/assets/format.png) | ![辅助改写](docs/assets/rewrite.png) |
+| **自建库互查 · 纵向 / 横向与班级套餐** | **登录 / 注册 · 书封式品牌页** |
+| ![自建库互查](docs/assets/libraries.png) | ![登录](docs/assets/login.png) |
 
-<sub>v1.3.0 工作台界面（1440×900 视口，已登录演示账号与演示数据）；移动端 390px 见 [`docs/assets/home-mobile.png`](docs/assets/home-mobile.png)。</sub>
+<sub>v2.0.0 工作台界面（1440×900 视口，已登录演示账号与演示数据）；移动端 390px 见 [`docs/assets/home-mobile.png`](docs/assets/home-mobile.png)。</sub>
 
-### v1.3 免费论文体检与全形态同步（新增）
+### v2.0 论文体检 2.0 与参考文献工坊（新增）
+
+- **论文体检 2.0（引擎 `preflight-2.0`）**：在 v1.3 四维体检基础上升级为更懂中文论文的规则引擎——章节标题模糊匹配（「第三章 实证结果与分析」「结果与讨论」「结论与政策建议」等常见写法不再漏识别）、摘要/关键词/英文摘要配套检查、首次引用顺序 / 重复文献 / 编号跳号 / 体例混用检测、口语化与空泛套话/绝对化表述提示、图表标题与正文引用双向核对；依然免登录、原文不落内存以外的任何地方。
+- **可编辑 Word 体检报告**：新增「纸上书房」风格的 `.docx` 报告（封面、得分盒、四维得分表、优先修改清单、章节结构表、引用与文献核对、行文规范、学术规范、图表标题清单、下一步路线与使用边界），可下载后直接批注修改；Web 主按钮下载，CLI `--docx`、API `format=docx`、SDK `preflightReportDocx(file)` 全形态一致。
+- **修改前后对比（本机）**：每次体检的分数、四维分与问题清单只保存在当前浏览器 `localStorage`；修改论文后再次体检，页面自动展示「与上次体检对比」——分数变化、四维增减、已解决 / 新增问题，隐私安全且无需登录。首次体检不会显示对比卡。
+- **参考文献工坊（`references-1.0`，免登录）**：新增独立公开页 `/#/refs`、公共接口 `POST /api/tools/references`（粘贴文本）与 `POST /api/tools/references/upload`（上传整篇论文或文献文件，自动抽取「参考文献」章节）、CLI `paperforge refs`、SDK `formatReferences(text)` / `referencesFromFile(file)`。统一 GB/T 7714 常见格式为「作者. 题名[类型]. 出处, 年份, 卷(期): 页码.」，支持 `[n]` 与 `n.` 编号、多文献整段拆分、无类型标识按题名/出处/URL 推断 `[J]/[M]/[D]/[C]/[N]/[R]/[S]/[P]/[EB/OL]`、缺年份/作者/题名/出处提示、重复文献、编号重复/跳号/混用检测、按出现顺序从 `[1]` 重新编号，并支持下载可编辑 Word 文献清单与 Markdown。
+- **全站入口与联动**：论文体检结果页新增「参考文献工坊」入口与未引用文献预览；参考文献工坊页脚/侧栏与首页工具带（现为 5 列工具卡）加入免费入口；移动端底部导航调整为 6 项（体检 / 检测 / 排版 / 文献 / 改写 / 记录）；体检结果页的 Word 报告按钮、参考文献工坊的 Word 清单按钮为主操作。
+- **文档、测试与全形态同步**：新增 `tests/test_preflight_v2.py`、`tests/test_references.py`，SDK 测试扩展到 6 项，Python 全量测试 88 项；`docs/openapi.json` 同步 53 条路径；README、`docs/PREFLIGHT.md`、`docs/API.md`、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、`SKILL.md`、`sdk/README.md`、`CHANGELOG.md` 与全部界面实拍/横幅同步更新到 v2.0.0。
+
+### v1.3 免费论文体检与全形态同步（历史）
 
 - **免登录、不落盘的「免费论文体检」**：打开 `/#/preflight` 或首页「先做一次免费论文体检」，拖入 `.docx / .pdf / .txt / .md` 论文，约 10–30 秒得到一张百分制「四维体检单」：结构 40 分（10 类常见章节与大纲）、引用 25 分（`[n]` 编号 / 作者-年份 / 正文↔文献双向核对 / GB/T 7714 类型与年份）、行文 20 分（段落句长、长句、重复段、标题层级）、学术规范 15 分（占位符、空括号、重复粘贴）。报告给出按优先级排序的修改清单，每条带可直接点进去的下一步按钮，可复制或下载 Markdown 报告。
 - **全形态一致**：CLI `paperforge preflight`、公开接口 `POST /api/preflight/upload`（可选 `format=md`）、JS SDK `pf.preflight(file)` / `pf.preflightReportMarkdown(file)` 与 Web 页面使用同一套引擎 `preflight-1.0`；原文只在内存中解析，不建任务、不建订单、不写入数据库。
@@ -39,7 +50,7 @@
 - **学校规则排版页**：四步向导（规则选择 → 上传论文 → 封面/页眉信息 → 生成）+ 右侧 sticky 规则预览（A4 页面边距示意图、字体字号行距、正文样张、自动处理清单）；可折叠的「上传学校要求 Word 解析规则」区附解析证据表；支持三线表、排版预检（不下载）与「生成排版稿并下载 Word」，下方展示 6 项校验报告、分节表、原文完整性校验与提醒。
 - **其余页面**：我的记录、自建库列表/详情、辅助改写统一采用编辑式页头与纸上书房卡片；登录页改为书封式深松绿品牌栏；新增 `tests/test_web_workbench_contract.py` 守住上传传 `tier`、版本门控、Word 导出与排版预检等主链路契约。
 
-PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则）。**v1.3 又把入口往前移了一步**：新增免登录、不落盘的「免费论文体检」，先告诉普通学生论文缺什么、哪里该改，再自然接到四维检测、学校规则排版与辅助改写；同时保留从**上传 → 检测 → 支付 → 报告 → 后台管理 → 隐私合规**的完整商业闭环，可直接作为论文工具站/小程序/公众号/企业内部系统的后端与工作台使用。
+PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则）。**v2.0 把「写前—写中—写后」的免费工具链接了起来**：先用「论文体检 2.0」找出结构与引用问题、下载 Word 报告；再用「参考文献工坊」把文末文献按 GB/T 7714 整理规范并导出 Word 清单；随后自然接到四维检测、学校规则排版与辅助改写。同时保留从**上传 → 检测 → 支付 → 报告 → 后台管理 → 隐私合规**的完整商业闭环，可直接作为论文工具站/小程序/公众号/企业内部系统的后端与工作台使用。
 
 > **合规底线（全文通用）**：不接入知网或任何声称知网 API 的渠道；不提供“AI 代写”；不承诺“保证通过查重/降 AI 率”；报告为提交前自查参考，不等同于学校或官方检测机构结论。PaperPass 上游限价 **1.4 元/千字**，后台售价低于限价会被拒绝保存/下单。
 
@@ -93,15 +104,24 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 
 ## 核心能力
 
-### 1. 免费论文体检（免登录、不落盘）
+### 1. 免费论文体检 2.0（免登录、不落盘）
 
 - **给谁用**：第一次写毕业论文、不知道从哪检查起的本科生/研究生；也适合导师、教务或论文机构在正式检测前做一次快速筛查。
 - **怎么用**：打开 `/#/preflight`（或首页主按钮），拖入 `.docx / .pdf / .txt / .md` 论文，约 10–30 秒得到一张「四维体检单」；**无需注册、不写入数据库、不进入日志**，原文只在服务器内存中解析。
-- **检查什么**：结构（摘要、关键词、绪论、文献综述、研究方法、结果与分析、讨论、结论、参考文献、致谢是否齐全与章节层级）、引用（`[n]` 编号与作者-年份双向核对、未引用文献、缺失文献、GB/T 7714 类型标识与年份）、行文（段落/句长、长句、重复段落、标题层级问题）、学术规范（占位符、空括号、残留替换提示、重复粘贴）。
-- **怎么读结果**：综合 100 分与四维分项（结构 40 / 引用 25 / 行文 20 / 学术规范 15），按优先级给出「先改哪 1–3 件事」，每条建议带可直接点进去的下一步按钮；报告可一键复制或下载 Markdown，也可从 CLI / API / SDK 调用。
+- **检查什么**：结构（10 类常见章节模糊识别、摘要字数/英文摘要配套、关键词数量、章节顺序）、引用（`[n]` 编号与作者-年份双向核对、未引用文献、缺失文献、GB/T 7714 类型标识与年份、首次引用顺序、重复文献、编号跳号、体例混用）、行文（段落/句长、长句、重复段、标题层级、口语化与空泛套话/绝对化表述）、学术规范（占位符、空括号、重复粘贴、图表标题与正文引用一致性）。
+- **怎么读结果**：综合 100 分与四维分项（结构 40 / 引用 25 / 行文 20 / 学术规范 15），按优先级给出「先改哪几件事」，每条建议带可直接点进去的下一步按钮；结果页可下载**可编辑 Word 报告**（`.docx`）、Markdown 或复制报告；修改后再次体检会自动显示与上次的分数/问题对比（快照仅存本机浏览器）。
+- **全形态一致**：Web `/#/preflight`、CLI `paperforge preflight [--docx]`、公开接口 `POST /api/preflight/upload`、SDK `preflight()` / `preflightReportMarkdown()` / `preflightReportDocx()` 共用同一引擎 `preflight-2.0`。
 - **边界**：本地启发式结构与规范自检，不替代学校审查、正式查重或 AIGC 检测结论；不读取外部数据库，不保存原文，不提供“保证通过”。
 
-### 2. 四线检测引擎（可任意组合，3 项及以上自动 9 折/10 折按后台配置）
+### 2. 参考文献工坊（免登录、不落盘）
+
+- **给谁用**：文末参考文献格式混乱、缺项漏项、重复粘贴或编号错乱，又不想手动逐条改的学生/研究者。
+- **怎么用**：打开 `/#/refs`，粘贴文献列表或上传整篇论文/文献文件（自动定位「参考文献」章节）；也支持 `POST /api/tools/references`、`POST /api/tools/references/upload`、`paperforge refs` 与 SDK `formatReferences` / `referencesFromFile`。
+- **做什么**：识别 `[n]` / `n.` 编号并拆整段文献；按 GB/T 7714 常见格式整理为「作者. 题名[类型]. 出处, 年份, 卷(期): 页码.」；无类型标识时按关键词、学位授予单位、会议与 URL 推断 `[J]/[M]/[D]/[C]/[N]/[R]/[S]/[P]/[EB/OL]`；标记缺年份/作者/题名/出处、疑似重复、编号重复/跳号/混用，并按出现顺序从 `[1]` 重新编号；结果可逐条复制、全部复制，下载 **可编辑 Word 清单**（`.docx`）或 Markdown。
+- **怎么读结果**：统计卡（总条数 / 已规范化 / 疑似重复 / 自动补全类型）→ 需要优先核对的问题（建议核对 / 可选优化）→ 规范化文献列表（含逐条提示与复制）→ 右侧字段完整度、放回论文前的三件事与 GB/T 7714 类型速查。
+- **边界**：基于 GB/T 7714 常见规则的确定性整理与提示；文献类型推断、作者/刊名拆分仍需结合学校规范和原始文献人工核对；不替代数据库检索或文献真实性核验。
+
+### 3. 四线检测引擎（可任意组合，3 项及以上自动 9 折/10 折按后台配置）
 
 - **PaperPass 公共库代理（`paperpass`）**：按千字计费，后台配置上游地址/令牌/回调密钥（加密存储），Mock 演示模式可完整走通支付闭环；后台强制校验售价不低于 **1.4 元/千字** 限价；明确提示“演示模式非真实 PaperPass”“生产须披露上游留存规则”。
 - **公开学术源预检（`academic`）**：并发查询 OpenAlex / Crossref / Semantic Scholar，仅比对题录与摘要，逐源返回状态与降级提示，不替代全库查重。
@@ -110,20 +130,20 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 - **报告导出**：HTML / Markdown / PDF / **Word（.docx，可编辑，含高亮片段与页码）** / JSON 五种格式，Web、API、CLI、SDK 全形态一致。
 - **上传安全**：按扩展名与文件魔数/内部结构校验；docx 防护压缩炸弹、过多条目与 XML 实体；支持 UTF-16 BOM 文本；加密/损坏/扫描 PDF 明确提示。
 
-### 3. 学校规则排版
+### 4. 学校规则排版
 
 - 内置 **滇西应用技术大学（dxat）** 与 **通用中文学位论文（generic）** 两套规则 JSON，可后台可视化新增/编辑/删除/公开自定义规则。
 - 上传学校格式要求 `.docx` → 自动解析页面设置、字体字号、行距、标题规范等并输出**解析证据**，供人工复核后使用。
 - 动态样式 ID、分节与页眉、域代码目录、封面、页码格式、三线表、题注/参考文献识别；**原文逐段指纹校验不被修改**；输出预检报告（8 项校验 + 提醒）。
 - 排版后可在 Word/WPS 打开并允许更新域刷新目录页码。
 
-### 4. 辅助改写（语言润色）
+### 5. 辅助改写（语言润色）
 
 - 文本与 Word 两种入口，三档模式 `light / balanced / deep`；只改表达，**保护数字、单位、引用标注、引号内容、网址邮箱、英文术语与公式**；Word 改写跳过标题、题注、目录、参考文献、表格、图片、公式、页眉页脚。
 - 计费订单闭环：未支付 402 → 支付后凭 `orderNo` 恢复（原文与模式必须一致）→ 成功后消费订单；失败不消费；重复使用 409。
 - 可选 LLM 润色（OpenAI 兼容接口），模型丢失受保护片段时自动回退本地规则。
 
-### 5. 商业平台闭环
+### 6. 商业平台闭环
 
 - 用户注册/登录（PBKDF2-SHA256 密码哈希、HMAC-SHA256 访问令牌）、登录限流、角色（user/admin）。
 - 公开价目 `/api/pricing`；订单状态 `pending → paid → completed / failed / refunded / cancelled`；订单号 `PF...`；订单携带 `meta` 支付参数（payUrl / qrText / payMethod）。
@@ -131,7 +151,7 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 - 退款：检测项失败自动按项净额退款、任务过期/全失败自动退款、后台支持全额/部分退款；班级套餐次数自动退回；所有资金操作写审计日志。
 - 管理后台（8 个标签页）：运营总览、价格与限价、订单与退款、检测任务（失败重试）、排版规则、上游配置（加密保存 + 连通性测试）、隐私开关与清理、投诉与支持（用户/自建库/审计）。
 
-### 6. 隐私与合规（按需求文档硬约束实现）
+### 7. 隐私与合规（按需求文档硬约束实现）
 
 - 论文体检与检测原文都只在请求内存中解析，**不落盘**；待支付/排队原文放进程内 TTL 缓存（默认 300 秒），检测完成或失败立即清除；服务重启即清空。
 - 主站数据库**不保存原文字节**；报告只保存指标摘要与命中片段摘录，不保存全文。
@@ -181,8 +201,12 @@ paperforge doctor
 ## CLI 用法（离线可用）
 
 ```bash
-# 免费论文体检（结构 / 引用 / 行文 / 学术规范，本地离线可用）
-paperforge preflight 我的论文.docx --md preflight.md
+# 免费论文体检 2.0（结构 / 引用 / 行文 / 学术规范，本地离线可用）
+paperforge preflight 我的论文.docx --md preflight.md --docx preflight.docx
+
+# 参考文献工坊：整理大段文献（或 --file 指定论文/文献文件），导出 Word 清单
+paperforge refs --text "王明. 农村物流基础设施对农产品上行的影响. 农业经济问题, 2021, 43(5): 88-96." --docx refs.docx
+paperforge refs 我的论文.docx --md refs.md
 
 # 多引擎检测并导出 HTML / Markdown / PDF / Word / JSON 报告
 paperforge check 我的论文.docx --types paperpass,aigc,private --library-dir ./往届论文库 --out-dir ./out
@@ -208,13 +232,13 @@ paperforge format 毕业论文.docx --profile-file my_school.json -o 排版后.d
 paperforge report --result out/我的论文_结果.json --html re.html --pdf re.pdf --docx re.docx
 ```
 
-常用子命令：`serve` `doctor` `preflight` `check` `library check` `rewrite` `format` `profile list|show|validate|parse-requirements` `report`。全部支持 `--help`。
+常用子命令：`serve` `doctor` `preflight` `refs` `check` `library check` `rewrite` `format` `profile list|show|validate|parse-requirements` `report`。全部支持 `--help`。
 
 ---
 
 ## Web 工作台
 
-- 学生端：`/#/preflight` 免费论文体检（免登录、拖拽上传、四维体检单、优先修改清单、复制/下载 Markdown 报告）→ `/#/home` 三步工作台（上传 → 版本与检测项 → 核对提交，自动按版本门控 PaperPass）→ `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 仪表盘总览 + 逐项报告，支持只看需复核片段，导出 **Word（主按钮，可编辑）** / PDF / HTML / Markdown / JSON → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口，详情含文档导入/批量纵向互查/横向互查/成员/班级套餐/设置 → `/#/rewrite` 辅助改写（文本/Word，自动保护数字、引用与专有名词）→ `/#/format` 四步排版向导（内置/自定义规则、上传学校要求 Word 解析、排版预检、生成并下载 Word、校验报告）→ `/#/privacy` 隐私说明与投诉。
+- 学生端：`/#/preflight` 免费论文体检 2.0（免登录、拖拽上传、四维体检单、优先修改清单、Word / Markdown 报告、修改前后对比）与 `/#/refs` 参考文献工坊（免登录、粘贴/上传、GB/T 7714 整理与 Word 清单）→ `/#/home` 三步工作台（上传 → 版本与检测项 → 核对提交，自动按版本门控 PaperPass）→ `/#/pay/{orderNo}` 支付 → `/#/report/{taskId}` 仪表盘总览 + 逐项报告，支持只看需复核片段，导出 **Word（主按钮，可编辑）** / PDF / HTML / Markdown / JSON → `/#/records` 我的记录/订单、删除记录 → `/#/libraries` 自建库入口，详情含文档导入/批量纵向互查/横向互查/成员/班级套餐/设置 → `/#/rewrite` 辅助改写（文本/Word，自动保护数字、引用与专有名词）→ `/#/format` 四步排版向导（内置/自定义规则、上传学校要求 Word 解析、排版预检、生成并下载 Word、校验报告）→ `/#/privacy` 隐私说明与投诉。
 - 管理后台：`/#/admin`（需管理员登录），含运营总览、价格与限价提醒、订单/退款、任务重试、排版规则 CRUD、上游配置与测试、隐私开关与清理、投诉/用户/自建库/审计。
 - 前端为**零构建、零第三方 JS 依赖**的原生 SPA（`paperforge/web/`），资源使用相对路径 `./assets/...`，由后端直接托管，Docker / 单进程 / 子路径反向代理均可运行；移动端自适应并提供底部导航。
 
@@ -232,6 +256,8 @@ paperforge report --result out/我的论文_结果.json --html re.html --pdf re.
   // 免费论文体检：无需登录、不落盘
   const preflight = await pf.preflight(fileInput.files[0]);
   console.log(preflight.score, preflight.actions);
+  const reportDocx = await pf.preflightReportDocx(fileInput.files[0]);
+  const refs = await pf.formatReferences('王明. 农村物流……2021, 43(5): 88-96.', { format: 'docx' });
   const up = await pf.uploadCheck(fileInput.files[0], { checkTypes: ['paperpass', 'academic', 'aigc'] });
   if (up.requiresPayment) {
     const pay = await pf.payOrder(up.orderNo, 'wechat'); // 返回支付参数
@@ -243,7 +269,7 @@ paperforge report --result out/我的论文_结果.json --html re.html --pdf re.
 </script>
 ```
 
-Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。自带 TypeScript 类型声明 `sdk/paperforge-api.d.ts` 与 `sdk/package.json`，方法覆盖论文体检、认证、检测、支付、报告、改写、排版、自建库、投诉与全部后台接口；运行 `node --test sdk/paperforge-api.test.mjs` 验证。网站接入请直接看 [`docs/INTEGRATION.md`](docs/INTEGRATION.md)，SDK 细节见 [`sdk/README.md`](sdk/README.md)。
+Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。自带 TypeScript 类型声明 `sdk/paperforge-api.d.ts` 与 `sdk/package.json`，方法覆盖论文体检（JSON / Markdown / Word 报告）、参考文献工坊、认证、检测、支付、报告、改写、排版、自建库、投诉与全部后台接口；运行 `node --test sdk/paperforge-api.test.mjs` 验证（6 项）。网站接入请直接看 [`docs/INTEGRATION.md`](docs/INTEGRATION.md)，SDK 细节见 [`sdk/README.md`](sdk/README.md)。
 
 ---
 
@@ -266,7 +292,8 @@ Node.js：`const { PaperForgeClient } = require('./sdk/paperforge-api.js');`。�
 
 ```text
 paperforge/                   # Python 包（核心引擎 + 平台 + CLI + 前端 SPA）
-  text.py similarity.py academic.py aigc.py rewrite.py profile.py report.py preflight.py
+  text.py similarity.py academic.py aigc.py rewrite.py profile.py report.py preflight.py references.py
+  docx_style.py preflight_docx.py references_docx.py  # 纸上书房 Word 报告与文献清单导出
   formatting/formatter.py     # 学校规则排版引擎
   data/profiles/              # dxat.json / generic.json 内置规则
   providers/                  # paperpass 公共库代理 + payments 支付网关
@@ -275,7 +302,7 @@ paperforge/                   # Python 包（核心引擎 + 平台 + CLI + 前�
   cli.py                      # paperforge 命令行入口
 sdk/                          # 零依赖 JS SDK + TypeScript 类型 + Node 测试
 tests/                        # pytest：核心引擎 / 供应商 / 平台流程 / 自建库与后台 / CLI / 报告与安全 / 文档契约
-docs/                         # 架构、API、OpenAPI 快照、论文体检、接入指南、部署、验收、隐私合规、许可证
+docs/                         # 架构、API、OpenAPI 快照、论文体检、参考文献工坊、接入指南、部署、验收、隐私合规、许可证
 references/                   # 原 DXAT 排版指南与 OOXML 资料（保留兼容）
 scripts/merge_thesis.py       # 旧版排版脚本（保留兼容；推荐使用 paperforge format）
 SKILL.md + paperforge-skill.zip  # AI Agent Skill 与安装包
@@ -287,17 +314,17 @@ Dockerfile docker-compose.yml .env.example pyproject.toml
 ## 测试
 
 ```bash
-# Python：核心引擎 + 论文体检 + 平台 + CLI + 报告/安全 + 文档契约 + Web 契约（78 项）
+# Python：核心引擎 + 论文体检 2.0 + 参考文献工坊 + 平台 + CLI + 报告/安全 + 文档契约 + Web 契约（88 项）
 python -m pytest tests -q
 
 # 浏览器/边缘端引擎（19 项）
 node --test web-engine/test/engine.test.mjs
 
-# JavaScript SDK（5 项）
+# JavaScript SDK（6 项）
 node --test sdk/paperforge-api.test.mjs
 ```
 
-CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。前端主链路契约测试见 [`tests/test_web_workbench_contract.py`](tests/test_web_workbench_contract.py)（上传携带 `tier`、版本门控、报告 Word 导出、排版预检、论文体检公开入口）；论文体检引擎测试见 [`tests/test_preflight.py`](tests/test_preflight.py)。
+CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。前端主链路契约测试见 [`tests/test_web_workbench_contract.py`](tests/test_web_workbench_contract.py)（上传携带 `tier`、版本门控、报告 Word 导出、排版预检、论文体检公开入口）；论文体检引擎测试见 [`tests/test_preflight.py`](tests/test_preflight.py) 与 [`tests/test_preflight_v2.py`](tests/test_preflight_v2.py)，参考文献工坊测试见 [`tests/test_references.py`](tests/test_references.py)。
 
 ---
 
@@ -312,9 +339,9 @@ CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、N
 ## 文档导航
 
 - [架构设计](docs/ARCHITECTURE.md)
-- [UI/UX 标杆分析（v1.2 纸上书房）](docs/BENCHMARK-UI.md)
+- [UI/UX 标杆分析（v2.0 纸上书房）](docs/BENCHMARK-UI.md)
 - [HTTP API 契约](docs/API.md) · [OpenAPI 快照](docs/openapi.json)
-- [免费论文体检说明](docs/PREFLIGHT.md)
+- [免费论文体检 2.0 说明](docs/PREFLIGHT.md) · [参考文献工坊说明](docs/REFERENCES.md)
 - [网站接入指南](docs/INTEGRATION.md)
 - [部署与运维](docs/DEPLOYMENT.md)
 - [需求验收矩阵](docs/ACCEPTANCE.md)

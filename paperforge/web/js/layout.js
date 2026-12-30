@@ -10,6 +10,7 @@ const NAV = [
     { key: 'records', label: '我的记录', href: '#/records', icon: 'fileCheck' },
   ]},
   { group: '写作与格式', items: [
+    { key: 'refs', label: '参考文献工坊', href: '#/refs', icon: 'quote', badge: '免费' },
     { key: 'format', label: '学校规则排版', href: '#/format', icon: 'layout' },
     { key: 'rewrite', label: '辅助改写', href: '#/rewrite', icon: 'edit' },
     { key: 'libraries', label: '自建库互查', href: '#/libraries', icon: 'library' },
@@ -49,7 +50,7 @@ export function sidebarHtml(active) {
     ${groups}
     <div class="sidebar-footer">
       <div class="side-trust-card">${icon('shield')}<div><b style="color:var(--ink-2)">原文不落盘</b><br>上传文件仅内存解析，不接知网，检测失败自动退款。</div></div>
-      <div class="sidebar-meta"><span>v${esc(state.health?.version || '1.3.0')}</span><span>${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</span></div>
+      <div class="sidebar-meta"><span>v${esc(state.health?.version || '2.0.0')}</span><span>${state.paymentGateway === 'mock' ? '演示支付模式' : '正式支付已接入'}</span></div>
       <a href="/api/docs" target="_blank" rel="noopener">OpenAPI 接口文档 ↗</a>
     </div>`;
 }
@@ -80,6 +81,7 @@ export function mountShell(app, { active = 'home', title = '', subtitle = '', sh
       <a class="${mobileActive('preflight')}" href="#/preflight">${icon('clipboardCheck')}<span>体检</span></a>
       <a class="${mobileActive('home')}" href="#/home">${icon('home')}<span>检测</span></a>
       <a class="${mobileActive('format')}" href="#/format">${icon('layout')}<span>排版</span></a>
+      <a class="${mobileActive('refs')}" href="#/refs">${icon('quote')}<span>文献</span></a>
       <a class="${mobileActive('rewrite')}" href="#/rewrite">${icon('edit')}<span>改写</span></a>
       <a class="${mobileActive('records')}" href="#/records">${icon('fileCheck')}<span>记录</span></a>
     </nav>

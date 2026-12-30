@@ -102,6 +102,50 @@ export interface PreflightReport {
   [key: string]: any;
 }
 
+export type ReferenceFormat = 'json' | 'md' | 'docx';
+
+export interface ReferenceEntry {
+  index: number;
+  number: number;
+  originalNumber: number | null;
+  authors: string;
+  title: string;
+  typeCode: string;
+  typeLabel: string;
+  typeMarker: string;
+  typeInferred: boolean;
+  year: string;
+  source: string;
+  volume: string;
+  issue: string;
+  pages: string;
+  doi: string;
+  url: string;
+  raw: string;
+  normalized: string;
+  duplicateOf?: number;
+  issues: Array<{ severity: string; code: string; message: string }>;
+  [key: string]: unknown;
+}
+
+export interface ReferencesReport {
+  engineVersion: string;
+  generatedAt: string;
+  stats: {
+    total: number; normalizedCount: number; typeInferredCount: number;
+    missingYearCount: number; missingAuthorCount: number; missingTitleCount: number;
+    missingSourceCount: number; duplicateCount: number; issueCount: number; autoFixedCount: number;
+  };
+  entries: ReferenceEntry[];
+  duplicates: Array<{ index: number; duplicateOf: number; preview: string }>;
+  issues: Array<{ severity: string; code: string; message: string; sample?: string }>;
+  formattedText: string;
+  markdown: string;
+  disclaimer: string;
+  source?: { mode: string; fileName: string; format: string };
+  [key: string]: any;
+}
+
 export interface UploadCheckOptions {
   checkTypes?: CheckType[] | string;
   libraryId?: number | string;
@@ -192,6 +236,13 @@ export class PaperForgeClient {
   // 免费论文体检（公开接口）
   preflight(file: Blob, options?: { fileName?: string }): Promise<PreflightReport>;
   preflightReportMarkdown(file: Blob, options?: { fileName?: string }): Promise<BinaryResponse>;
+  preflightReportDocx(file: Blob, options?: { fileName?: string }): Promise<BinaryResponse>;
+
+  // 参考文献工坊（公开接口，仅内存）
+  formatReferences(text: string, options?: { format?: 'json' }): Promise<ReferencesReport>;
+  formatReferences(text: string, options: { format: 'md' | 'docx' }): Promise<BinaryResponse>;
+  referencesFromFile(file: Blob, options?: { format?: 'json'; fileName?: string }): Promise<ReferencesReport>;
+  referencesFromFile(file: Blob, options: { format: 'md' | 'docx'; fileName?: string }): Promise<BinaryResponse>;
 
   // 查重检测
   uploadCheck(file: Blob, options?: UploadCheckOptions): Promise<UploadCheckResponse>;

@@ -28,7 +28,7 @@ location /assets/ { proxy_pass http://127.0.0.1:8000; }
 
 ## 2. 10 分钟接入流程
 
-0. **免费入口（推荐）**：在网站落地页/论文工具页放「免费论文体检」——`POST /api/preflight/upload`（`multipart` 字段 `file`；SDK：`pf.preflight(file)`），**无需登录、不落盘、不产生订单**，返回综合分、四维分数条、优先修改清单与 Markdown 报告；可作为注册/付费前的低门槛钩子，再引导到登录→检测→支付。
+0. **免费入口（推荐）**：在网站落地页/论文工具页放「论文体检 2.0」与「参考文献工坊」——前者 `POST /api/preflight/upload`（`multipart` 字段 `file`，可选 `format=docx` 下载 Word 报告；SDK：`pf.preflight(file)` / `pf.preflightReportDocx(file)`），后者 `POST /api/tools/references` 或 `/api/tools/references/upload`（SDK：`pf.formatReferences(text, {format})` / `pf.referencesFromFile(file, {format})`）；两者都**无需登录、不落盘、不产生订单**，可作为注册/付费前的低门槛钩子，再引导到登录→检测→支付。
 1. 登录网站用户体系：可直接调用 PaperForge 的 `/api/auth/register`、`/api/auth/login` 获取 Bearer Token；若网站已有账号体系，先做映射或透传（PaperForge 的任务/订单/自建库按用户隔离，不能匿名调用）。
 2. 上传论文并获取报价：`POST /api/check/upload`（SDK：`uploadCheck`），把返回的 `taskId`、`orderNo`、`quote`、`wordCount` 展示给用户确认。
 3. 发起支付：`POST /api/orders/{orderNo}/pay`（SDK：`payOrder(orderNo, 'wechat' | 'alipay')`），展示返回的 `payUrl` / `qrText`，轮询 `GET /api/orders/{orderNo}` 或 `GET /api/check/{taskId}/report`。
@@ -109,7 +109,8 @@ const report = await pf.getReport(tasks.items[0].id);
 
 ## 6. 验收清单（接入网站后自测）
 
-- [ ] 免费论文体检：未登录上传 `.docx` 返回四维报告与修改清单，`format=md` 可下载 Markdown，不产生任务/订单。
+- [ ] 论文体检 2.0：未登录上传 `.docx` 返回四维报告、摘要/关键词、重复文献与图表标题检查；`format=md` 下载 Markdown、`format=docx` 下载可编辑 Word 报告，不产生任务/订单。
+- [ ] 参考文献工坊：未登录 `POST /api/tools/references` 与 `/upload` 可整理文献、标记缺项/重复/编号问题，`format=docx` 下载 Word 清单，不产生任务/订单。
 - [ ] 上传 `.docx`、`.pdf`、`.txt` 各 1 篇，能显示字数与预估金额（价格不低于 1.40 元/千字）。
 - [ ] Mock 支付后报告可打开，HTML/MD/PDF/**Word**/JSON 五种格式均可下载。
 - [ ] 未支付时只返回摘要、下载接口返回 402；越权访问他人 `taskId` 返回 404。

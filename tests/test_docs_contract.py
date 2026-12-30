@@ -22,6 +22,8 @@ def test_openapi_snapshot_matches_runtime_app(bundles):
         "/api/pricing",
         "/api/privacy",
         "/api/preflight/upload",
+        "/api/tools/references",
+        "/api/tools/references/upload",
         "/api/check/upload",
         "/api/check/{task_id}/pay",
         "/api/check/{task_id}/report",
@@ -49,14 +51,14 @@ def test_openapi_snapshot_matches_runtime_app(bundles):
 
 
 def test_version_and_sdk_assets_in_sync():
-    assert __version__ == "1.3.0"
+    assert __version__ == "2.0.0"
     sdk_js = (ROOT / "sdk" / "paperforge-api.js").read_text(encoding="utf-8")
     m = re.search(r"const VERSION = '([^']+)'", sdk_js)
     assert m and m.group(1) == __version__
     pkg = json.loads((ROOT / "sdk" / "package.json").read_text(encoding="utf-8"))
     assert pkg["version"] == __version__ and pkg["types"] == "paperforge-api.d.ts"
     dts = (ROOT / "sdk" / "paperforge-api.d.ts").read_text(encoding="utf-8")
-    for token in ("downloadReport", "ReportFormat", "UploadCheckResponse", "RewriteDocxResponse", "PaperForgeError", "PreflightReport", "preflight"):
+    for token in ("downloadReport", "ReportFormat", "UploadCheckResponse", "RewriteDocxResponse", "PaperForgeError", "PreflightReport", "preflight", "preflightReportDocx", "formatReferences", "referencesFromFile", "ReferencesReport"):
         assert token in dts
     # README/SDK 文档提及 Word 报告与类型声明
     assert "paperforge-api.d.ts" in (ROOT / "sdk" / "README.md").read_text(encoding="utf-8")

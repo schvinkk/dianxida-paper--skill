@@ -31,7 +31,10 @@ PaperForge 采用“**纯函数核心引擎 + 平台服务层 + 零构建前端 
 | 模块 | 职责 |
 | --- | --- |
 | `paperforge/text.py` | 文档解析（.docx/.pdf/.txt/.md，仅内存）、字数统计（中文字+英文词）、文件名脱敏、文本规范化与偏移映射、引用识别、摘录生成 |
-| `paperforge/preflight.py` | 免费论文体检引擎（`preflight-1.0`）：结构与章节大纲、引用双向核对（`[n]` / 作者-年份 / GB/T 7714）、行文指标、学术规范占位符检查；输出百分制评分、优先修改清单与 Markdown 报告；仅内存处理、不落库 |
+| `paperforge/preflight.py` | 免费论文体检引擎（`preflight-2.0`）：模糊章节匹配、摘要/关键词/英文摘要与章节顺序、引用双向核对（`[n]` / 作者-年份 / GB/T 7714 / 首次引用顺序 / 重复文献 / 编号跳号 / 体例混用）、行文指标与口语化/套话/绝对化提示、占位符与图表标题引用检查；输出百分制评分、优先修改清单与 Markdown 报告；仅内存处理、不落库 |
+| `paperforge/references.py` | 参考文献工坊引擎（`references-1.0`）：多格式编号拆分、GB/T 7714 常见格式整理、文献类型推断、缺项/重复（签名+DOI）/编号重复跳号混用检测、从 `[1]` 重编号与 Markdown 报告；支持从论文文档自动抽取「参考文献」章节；仅内存处理、不落库 |
+| `paperforge/docx_style.py` / `preflight_docx.py` / `references_docx.py` | 「纸上书房」Word 导出公共样式与虚线/表格/页码域工具；论文体检 2.0 可编辑 Word 报告；参考文献工坊可编辑 Word 清单 |
+| `paperforge/web/js/pages/refs.js` | 参考文献工坊公开页（粘贴/上传双入口、示例、统计卡、问题清单、逐条规范结果、仅看有提示过滤、复制与 Word/Markdown 下载、字段完整度与类型速查） |
 | `paperforge/similarity.py` | 可解释相似度引擎：13 字符 n-gram 指纹 + 精确命中 + 区间合并 + 覆盖率；纵向 `against_library` 与横向 `horizontal_check`；输出带偏移/摘录的命中片段 |
 | `paperforge/academic.py` | OpenAlex / Crossref / Semantic Scholar 并发检索（带缓存、超时、容错、逐源状态），只比对题录与摘要 |
 | `paperforge/aigc.py` | 本地可解释启发式 2.0（`aigc-heuristic-2.0`：9 类信号 + Burstiness/词汇多样性/过渡词密度/段落均匀度/图表引用指标）+ 外部 AIGC 服务适配（失败显式回退）；输出疑似度、分级、信号、扩展 metrics 与建议 |

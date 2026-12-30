@@ -2,6 +2,49 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [2.0.0] - 2026-12-30
+
+论文体检 2.0 与参考文献工坊：把「写前体检 → 文献整理 → 修改后再体检」做成普通学生可直接使用的免费闭环，并把可编辑 Word 导出贯通 Web / CLI / API / SDK 全形态。
+
+### 新增
+
+- **论文体检 2.0 引擎（`preflight-2.0`，`paperforge/preflight.py`）**：
+  - 章节模糊匹配：`_match_section_specs` 支持「第三章 实证结果与分析」「结果与讨论」「结论与政策建议」「结论与启示」等带前缀/变体标题，保留「摘要：/关键词：」行内写法；修复 v1.3 将「第三章 实证结果与分析」误判为缺失「结果与分析」的扣分问题。
+  - 结构质量检查：摘要字数（中文约 150–400 字 / 英文约 120–300 词）、英文摘要配套、关键词数量（3–6 个）、章节顺序（参考文献不得早于正文/结论）；新增 `structure.abstract / keywords / issues` 与 `abstract_short / abstract_long / keywords_count / english_abstract_missing / section_order`。
+  - 引用分析升级：首次引用顺序、重复文献（标准化签名 + DOI）、编号跳号检测；存在编号引用时始终检查未引用文献（修复混用作者-年份引用导致未引用文献漏报的 bug）；新增 `mixed_citation_style / duplicate_references / reference_number_gap / citation_order` 及 `duplicateReferenceCount / duplicateReferences / referenceNumberGaps / firstAppearanceOrder / unusedPreviews`。
+  - 行文分析新增口语化、空泛套话与绝对化表述提示（`writing.styleHits / styleHitCount`）。
+  - 学术规范新增图表标题检查（`compliance.figuresTables`：识别「表 1 名称 / 图 1 名称」、正文提及、重复标题、未引用图表、编号跳号）。
+  - `render_preflight_markdown()` 同步输出摘要/关键词、结构问题、表达提示与图表标题说明。
+- **可编辑 Word 报告体系**：
+  - 新增 `paperforge/docx_style.py`（纸上书房 Word 公共样式：A4、页脚页码域、封面、固定列宽表格、提示框、表头重复）、`paperforge/preflight_docx.py`（论文体检 Word 报告：封面、得分盒、四维得分表、优先修改清单、章节结构表、引用与文献、行文规范、学术规范与图表标题清单、下一步路线、边界说明与文件名脱敏）、`paperforge/references_docx.py`（参考文献 Word 清单）。
+  - Web 下载主按钮、CLI `preflight --docx`、API `POST /api/preflight/upload` 的 `format=docx` 与 SDK `preflightReportDocx(file)` 全形态打通。
+- **参考文献工坊（`references-1.0`，`paperforge/references.py`）**：
+  - `analyze_references(text)`：支持 `[n]` / `［n］` / `n.` / 整段多 `[n]` 拆分；统一 GB/T 7714 常见格式（作者. 题名[类型]. 出处, 年份, 卷(期): 页码.）；无类型标识时按题名/出处/学位授予单位/会议/URL 推断 `[J]/[M]/[D]/[C]/[N]/[R]/[S]/[P]/[EB/OL]`；缺作者/题名/年份/出处检查；重复文献（签名 + DOI）；编号重复/跳号/混用检测；按出现顺序从 `[1]` 重新编号；输出 `stats / entries / duplicates / numberingIssues / issues / formattedText / markdown / disclaimer`。
+  - `extract_references_from_document(data, filename)`：从整篇论文 `.docx / .pdf / .txt / .md` 自动抽取「参考文献」章节；无章节时把整份文本当文献列表。
+  - 公开接口 `POST /api/tools/references`（JSON 文本）与 `POST /api/tools/references/upload`（multipart 文件或文本），支持 `format=json|md|docx`；CLI `paperforge refs`；SDK `formatReferences(text, {format})` / `referencesFromFile(file, {format})` 与 TypeScript 类型。
+- **Web 工作台 v2.0**：
+  - 新建公开页 `/#/refs`（`paperforge/web/js/pages/refs.js`）：hero 前后对比示例、粘贴/上传双 tab、载入示例、结果统计卡、优先核对问题、规范化条目列表（类型/补全/重复/缺项标签 + 逐条复制）、仅看有提示筛选、下载 Word / Markdown、复制全部、重新整理、右侧字段完整度与 GB/T 7714 类型速查。
+  - 论文体检结果页：Word 报告主按钮、摘要/关键词信息条、结构问题、重复文献/编号跳号统计、未引用文献预览、表达提示、图表标题清单与正文引用核对、参考文献工坊入口；新增**本机修改前后对比卡**（`localStorage` 键 `pf_preflight_last_v2`，仅保存分数/四维分/问题标题，再次体检展示分数变化、四维增减、已解决与新增问题）。
+  - 导航与首页：侧栏「写作与格式」新增参考文献工坊；移动端底部导航 6 项（体检 / 检测 / 排版 / 文献 / 改写 / 记录）；首页工具带 5 列并加入参考文献工坊；修复 `quote` 图标 SVG 显示异常（改为文档清单图标）；全局样式新增 `.pf-*` / `.rf-*` / 对比卡响应式规则。
+- **版本与契约**：`paperforge.__version__ = "2.0.0"`，SDK `VERSION = '2.0.0'`，`sdk/package.json` 2.0.0；`docs/openapi.json` 重新生成（53 条路径，版本 2.0.0）；`tests/test_docs_contract.py` 版本断言升至 2.0.0 并新增参考文献路由与 SDK 方法契约。
+- **测试**：新增 `tests/test_preflight_v2.py`（5 项：模糊章节与摘要关键词、引用混用/重复/跳号/顺序、表达与图表标题、Word 报告与 API、CLI）与 `tests/test_references.py`（5 项：规范化与类型推断/重编号、缺项提示与 URL 保护、`.docx` 抽取与 Word 导出、公开 API、CLI）；SDK 测试扩展到 6 项。
+- **文档与实拍**：重写 `docs/PREFLIGHT.md`、新增 `docs/REFERENCES.md`；同步更新 `README.md`（v2.0 简介、界面实拍、能力、CLI、SDK、目录、测试数量 88 项）、`docs/API.md`、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、`SKILL.md`、`sdk/README.md`、`CHANGELOG.md`；重新拍摄全部 README 界面实拍与横幅（v2.0.0）并重新打包 `paperforge-skill.zip`。
+
+### 修复
+
+- 修正章节别名只做精确匹配导致「第三章 实证结果与分析」「结论与政策建议」等常见标题漏识别、错误扣分的问题。
+- 修正正文混用 `[n]` 与（作者，年份）引用时跳过未引用文献检查的问题。
+- 修正参考文献整理时 URL 的 `https://` 被冒号空格正则破坏为 `https: //` 的问题；补全学位授予单位推导 `[D]`、会议 `[C]` 与带 URL 条目推导 `[EB/OL]`。
+- 修正论文体检图标 `quote` 的 SVG 路径显示异常（页面显示成 “99”）的问题。
+- 修正 Word 体检报告导出中 `Pt` 未导入、固定列宽未生效与行文高亮行超出表格列宽的问题。
+
+### 验证
+
+- `python -m pytest tests -q`：**88 passed**（v1.3 基线 78 项 + `tests/test_preflight_v2.py` 5 项 + `tests/test_references.py` 5 项；文档契约与 OpenAPI 快照同步）。
+- `node --test sdk/paperforge-api.test.mjs`：**6 passed**；`node --test web-engine/test/engine.test.mjs`：**19 passed**。
+- 真实 Chromium 验证（1440×900 与 390×844）：论文体检上传 → 结果页（85 分样本，无「补全结果与分析」误报、摘要/关键词/图表标题/Word 报告下载、重复体检出现对比卡）、参考文献工坊（粘贴/示例/筛选/Word 下载）、首页 5 个工具卡、移动端 6 项底栏，以及登录后 `records / format / rewrite / libraries / admin / privacy` 均无 console/page error、无横向溢出。
+- Word 报告经 LibreOffice 渲染核验：`paperforge-preflight-report.docx` 5 页、`paperforge-references.docx` 2 页，标题/表格/页码/文献列表版式正常。
+
 ## [1.3.0] - 2026-12-30
 
 免费入口与全形态打通版本：在 v1.2「纸上书房」界面基础上新增免登录、不落盘的「免费论文体检」，把普通学生从「不知道从哪查」自然引到排版、改写与四维检测。

@@ -1,7 +1,7 @@
 ---
 name: thesis-format-dxat
 description: |
-  PaperForge 论文工坊（原滇西大论文排版 Skill 全面升级）：免费论文体检、论文多引擎查重（PaperPass 公共库代理 / 公开学术源预检 / 自建库纵横互查 / AIGC 预检）、辅助改写、学校规则 Word 排版、Web 工作台与 HTTP API。适用于需要论文体检、结构/引用/格式预检、论文排版、查重、AIGC 检测、自建库互查与论文工坊平台开发的场景。触发词：论文体检、毕业论文排版、论文查重、AIGC检测、AI率检测、自建库查重、横向互查、论文改写、滇西大模板、学位论文排版、PaperForge、thesis formatting。
+  PaperForge 论文工坊（原滇西大论文排版 Skill 全面升级）：免费论文体检 2.0（可编辑 Word 报告）、参考文献工坊（GB/T 7714 规范化与 Word 清单）、论文多引擎查重（PaperPass 公共库代理 / 公开学术源预检 / 自建库纵横互查 / AIGC 预检）、辅助改写、学校规则 Word 排版、Web 工作台与 HTTP API。适用于需要论文体检、结构/引用/格式预检、参考文献整理、论文排版、查重、AIGC 检测、自建库互查与论文工坊平台开发的场景。触发词：论文体检、参考文献整理、GB/T 7714、毕业论文排版、论文查重、AIGC检测、AI率检测、自建库查重、横向互查、论文改写、滇西大模板、学位论文排版、PaperForge、thesis formatting。
 ---
 
 # PaperForge 论文工坊（Skill 入口）
@@ -12,7 +12,8 @@ description: |
 
 ## 何时使用
 
-- **免费论文体检**：对 `.docx / .pdf / .txt / .md` 做结构、引用、行文与学术规范四维自检，输出百分制体检单、优先修改清单与 Markdown 报告；免登录、不落盘、本地离线可用（`paperforge preflight`）。
+- **免费论文体检 2.0**：对 `.docx / .pdf / .txt / .md` 做结构（含摘要/关键词/顺序）、引用（含重复/跳号/顺序/体例）、行文（含口语化/套话/绝对化）、学术规范（含图表标题引用）四维自检，输出百分制体检单、优先修改清单、Markdown 与**可编辑 Word 报告**；免登录、不落盘、本地离线可用（`paperforge preflight [--docx]`）。
+- **参考文献工坊**：粘贴文献列表或上传整篇论文，自动抽取「参考文献」章节，按 GB/T 7714 常见格式规范、推断文献类型、检测缺项/重复/编号问题并从 `[1]` 重编号，可导出可编辑 Word 清单（`paperforge refs`）。
 - **Word 论文排版**：按滇西应用技术大学（`dxat`）或其他学校规则（`generic` / 自定义 JSON）对 `.docx` 排版，输出排版文件与校验报告。
 - **查重与预检**：对 `.docx / .pdf / .txt / .md` 做 PaperPass 公共库、公开学术源、自建库、AIGC 多引擎检测，输出 HTML / Markdown / PDF / Word（.docx） / JSON 报告（AIGC 引擎为 `aigc-heuristic-2.0`，含 9 类可解释信号与扩展指标；上传做魔数/结构/压缩炸弹/XXE 防护）。
 - **自建库互查**：把多篇往届/班级论文作为库，纵向比对新论文，或同批次横向两两互查。
@@ -33,20 +34,32 @@ paperforge doctor                # 检查依赖、数据目录、密钥与默认
 
 ## 命令行速查（离线 Skill 形态）
 
-### 1. 免费论文体检
+### 1. 免费论文体检 2.0
 
 ```bash
 # 终端摘要（结构 / 引用 / 行文 / 学术规范）
 paperforge preflight 我的论文.docx
 
-# 导出完整 JSON 与 Markdown 体检报告
-paperforge preflight 我的论文.docx --json preflight.json --md preflight.md
+# 导出完整 JSON、Markdown 与可编辑 Word 体检报告
+paperforge preflight 我的论文.docx --json preflight.json --md preflight.md --docx preflight.docx
 ```
 
-- 四维评分：结构 40、引用 25、行文 20、学术规范 15；报告含 `score / grade / dimensions / structure / citations / writing / compliance / actions / markdown`。
+- 引擎 `preflight-2.0`，四维评分：结构 40、引用 25、行文 20、学术规范 15；报告含 `score / grade / dimensions / structure / citations / writing / compliance / actions / markdown`，新增摘要/关键词、结构问题、重复文献、编号跳号、首次引用顺序、口语化/套话/绝对化提示与图表标题引用检查。
 - 仅内存解析、不写数据库；免费、无需登录。边界：不替代学校审查、正式查重或 AIGC 检测。详见 `docs/PREFLIGHT.md`。
 
-### 2. 学校规则排版
+### 2. 参考文献工坊
+
+```bash
+# 粘贴文本快速整理
+paperforge refs --text "[1] 王明. 农村物流基础设施对农产品上行的影响. 农业经济问题, 2021, 43(5): 88-96."
+
+# 上传整篇论文（自动抽取参考文献章节），导出 JSON / Markdown / 可编辑 Word 清单
+paperforge refs 我的论文.docx --json refs.json --md refs.md --docx refs.docx
+```
+
+- 引擎 `references-1.0`；支持 `[n]` / `n.` 编号与多文献拆分、无类型标识时推断 `[J]/[M]/[D]/[C]/[N]/[R]/[S]/[P]/[EB/OL]`、缺项提示、重复文献（签名+DOI）、编号重复/跳号/混用检测、从 `[1]` 重编号；仅内存处理、不落盘。详见 `docs/REFERENCES.md`。
+
+### 3. 学校规则排版
 
 ```bash
 # 只做预检：输出字体/字号/行距/章节完整性等问题，不修改 Word
@@ -73,7 +86,7 @@ paperforge profile parse-requirements 学校格式要求.docx -o 规则草稿.js
 - **绝不硬编码样式/正文内容**：不同文档的 OOXML 样式 ID 不同，必须动态分析；不得凭空重建版式。
 - **先预检，后生成**；交付时同时给出校验报告，并提醒用户自行修正错别字与内容问题。
 
-### 3. 多引擎查重与 AIGC 预检
+### 4. 多引擎查重与 AIGC 预检
 
 ```bash
 # 默认检测 PaperPass（公开库）与 AIGC；可同时指定多项
@@ -96,7 +109,7 @@ paperforge report --result result.json --html 报告.html --md 报告.md --pdf �
 - `--fail-on-risk`：检测达到风险阈值时设置非零退出码，便于 CI/批处理；`--json-stdout` 输出完整结构化结果。
 - 报告定位与边界：PaperPass Mock 仅用于演示与验收；公开学术源和本地 AIGC 是**预检**，不等同于任何官方查重/AIGC 检测结论。CLI 离线模式不包含下单支付环节，支付与账号体系在平台形态中提供。
 
-### 4. 自建库互查（离线）
+### 5. 自建库互查（离线）
 
 ```bash
 # 纵向：单篇新论文对比库内多篇（直接输出报告文件）
@@ -108,7 +121,7 @@ paperforge library check --mode vertical 新论文.docx \
 paperforge library check --mode horizontal 批次/*.docx --json 横向结果.json
 ```
 
-### 5. 辅助改写
+### 6. 辅助改写
 
 ```bash
 # 查看统计与改写建议（不写文件）
@@ -132,14 +145,14 @@ paperforge serve --host 0.0.0.0 --port 8000 --data-dir ./var
 ```
 
 - 首次启动自动建库并创建管理员（默认 `admin@paperforge.local` / `Admin@123456`，生产务必通过环境变量覆盖，`paperforge doctor` 会提示）。
-- **Web 工作台页面**：`/#/preflight`（免费论文体检，免登录）、`/#/`（上传与检测）、`/#/records`（我的记录/订单）、`/#/pay/{orderNo}`（支付）、`/#/report/{taskId}`（双维度报告与下载）、`/#/library` 与 `/#/library/{id}`（班级/自建库：文档、批次互查、成员、套餐、设置）、`/#/rewrite`（文本/Word 改写）、`/#/profile` 或排版页（规则预检与排版）、`/#/privacy`（隐私说明）、`/#/admin`（后台）。
+- **Web 工作台页面**：`/#/preflight`（免费论文体检 2.0，免登录，Word 报告 + 本机修改前后对比）、`/#/refs`（参考文献工坊，免登录，Word 清单）、`/#/`（上传与检测）、`/#/records`（我的记录/订单）、`/#/pay/{orderNo}`（支付）、`/#/report/{taskId}`（双维度报告与下载）、`/#/library` 与 `/#/library/{id}`（班级/自建库：文档、批次互查、成员、套餐、设置）、`/#/rewrite`（文本/Word 改写）、`/#/profile` 或排版页（规则预检与排版）、`/#/privacy`（隐私说明）、`/#/admin`（后台）。
 - **核心 API**（全部 JSON/FormData，鉴权使用 `Authorization: Bearer <token>`）：
-  - 公共与认证：`GET /api/health`、`GET /api/pricing`、`GET /api/privacy`、`POST /api/preflight/upload`（公开论文体检，可选 `format=md`）、`POST /api/auth/register`、`POST /api/auth/login`、`GET /api/auth/me`
+  - 公共与认证：`GET /api/health`、`GET /api/pricing`、`GET /api/privacy`、`POST /api/preflight/upload`（公开论文体检 2.0，可选 `format=md|docx`）、`POST /api/tools/references` 与 `POST /api/tools/references/upload`（公开参考文献工坊，可选 `format=md|docx`）、`POST /api/auth/register`、`POST /api/auth/login`、`GET /api/auth/me`
   - 查重支付闭环：`POST /api/check/upload` → `POST /api/check/{task_id}/pay` 或 `POST /api/orders/{order_no}/pay`（`payMethod` 仅 `wechat` / `alipay`）→ `POST /api/orders/{order_no}/mock-pay`（演示）或 `POST /api/payments/{provider}/notify` 第三方回调 → `GET /api/check/{task_id}/report` → `GET /api/check/{task_id}/report/download?format=html|md|pdf|docx|json`
   - 自建库：`POST /api/libraries`、`POST /api/library/{id}/import`、`DELETE /api/library/{id}/documents/{doc_id}`、`POST /api/library/check`、`POST /api/library/{id}/package`、成员管理等完整接口
   - 改写/排版：`POST /api/rewrite`、`POST /api/rewrite/docx`、`POST /api/format`（生成/预检）、`GET /api/format/profiles`、`POST /api/format/profile/parse`
   - 后台：定价管理（低于限价 422）、上游配置（拒绝知网）、订单/退款、任务、自建库、规则、隐私开关/清理、投诉处理、审计日志
-- **JS/TS SDK**：`sdk/paperforge-api.js` + `sdk/paperforge-api.d.ts`（UMD，浏览器 `window.PaperForge` 或 Node `require`，`npm test` 运行测试），方法覆盖论文体检、健康检查、价目、登录、上传检测、支付轮询、报告下载（含 `docx`）、自建库、改写、排版与后台；示例见 `sdk/README.md`。
+- **JS/TS SDK**：`sdk/paperforge-api.js` + `sdk/paperforge-api.d.ts`（UMD，浏览器 `window.PaperForge` 或 Node `require`，`npm test` 运行测试），方法覆盖论文体检（`preflight` / `preflightReportMarkdown` / `preflightReportDocx`）、参考文献工坊（`formatReferences` / `referencesFromFile`）、健康检查、价目、登录、上传检测、支付轮询、报告下载（含 `docx`）、自建库、改写、排版与后台；示例见 `sdk/README.md`。
 - 接口字段、错误码与完整路由表见 `docs/API.md`；运行时 OpenAPI `/api/openapi.json` 与静态快照 `docs/openapi.json`；**网站接入**（Nginx、TypeScript 示例、支付回调、验收清单）见 `docs/INTEGRATION.md`；部署、HTTPS、备份恢复与上线安全清单见 `docs/DEPLOYMENT.md`。
 
 ## 排版铁律与参考资料

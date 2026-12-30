@@ -23,7 +23,7 @@ function makeMockFetch(handler) {
 }
 
 test('SDK 基础请求、认证头与错误映射', async () => {
-  assert.ok(VERSION.startsWith('1.'));
+  assert.equal(VERSION, '2.0.0');
   const { fn, calls } = makeMockFetch(async (call) => {
     if (call.url.endsWith('/api/auth/login')) return { json: { token: 'tok-123', user: { id: 1, email: 'a@b.c' } } };
     if (call.url.endsWith('/api/pricing')) return { json: { items: [] } };
@@ -139,4 +139,61 @@ test('免费论文体检：公开接口不带 token，支持 Markdown 报告', a
   const md = await client.preflightReportMarkdown(file);
   assert.equal(await md.blob.text(), '# 体检报告');
   assert.equal(md.filename, 'paperforge-preflight.md');
+});
+
+test('免费论文体检 Word 报告与参考文献工坊：公开接口、Blob 与结构化结果', async () => {
+  const { fn, calls } = makeMockFetch(async (call) => {
+    if (call.url.endsWith('/api/preflight/upload')) {
+      return {
+        body: 'PREFLIGHT-DOCX',
+        headers: {
+          'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'content-disposition': 'attachment; filename="paperforge-preflight-report.docx"',
+        },
+      };
+    }
+    if (call.url.endsWith('/api/tools/references')) {
+      const payload = JSON.parse(call.body);
+      if (payload.format === 'docx' || payload.format === 'md') {
+        return {
+          body: payload.format === 'docx' ? 'REF-DOCX' : '# 参考文献清单',
+          headers: {
+            'content-type': payload.format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'text/markdown; charset=utf-8',
+            'content-disposition': `attachment; filename="paperforge-references.${payload.format}"`,
+          },
+        };
+      }
+      return { json: { stats: { total: 2 }, formattedText: '[1] 张三. 测试[J]. 2024.' } };
+    }
+    if (call.url.endsWith('/api/tools/references/upload')) {
+      return { json: { stats: { total: 1 }, source: { mode: 'file' } } };
+    }
+    return { json: {} };
+  });
+  const client = new PaperForgeClient({ baseUrl: 'https://pf.example', token: 'secret', fetchImpl: fn });
+  const file = new File(['摘要\n本文研究县域电商。'], '论文.txt', { type: 'text/plain' });
+
+  const docx = await client.preflightReportDocx(file);
+  assert.equal(await docx.blob.text(), 'PREFLIGHT-DOCX');
+  assert.equal(docx.filename, 'paperforge-preflight-report.docx');
+  assert.ok(calls[0].body instanceof FormData && calls[0].body.get('format') === 'docx');
+  assert.equal(calls[0].headers.Authorization, undefined);
+
+  const report = await client.formatReferences('[1] 张三. 测试. 2024.');
+  assert.equal(report.stats.total, 2);
+  assert.equal(calls[1].headers.Authorization, undefined);
+  assert.deepEqual(JSON.parse(calls[1].body), { text: '[1] 张三. 测试. 2024.', format: 'json' });
+
+  const refDocx = await client.formatReferences('[1] 张三. 测试. 2024.', { format: 'docx' });
+  assert.equal(await refDocx.blob.text(), 'REF-DOCX');
+  assert.equal(refDocx.filename, 'paperforge-references.docx');
+
+  const refMd = await client.formatReferences('[1] 张三. 测试. 2024.', { format: 'md' });
+  assert.equal(await refMd.blob.text(), '# 参考文献清单');
+  assert.equal(refMd.filename, 'paperforge-references.md');
+
+  const fromFile = await client.referencesFromFile(file);
+  assert.equal(fromFile.stats.total, 1);
+  const upCall = calls[4];
+  assert.ok(upCall.body instanceof FormData && upCall.body.get('file') && upCall.body.get('format') === 'json');
 });

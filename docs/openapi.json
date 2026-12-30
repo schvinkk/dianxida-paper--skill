@@ -3,7 +3,7 @@
   "info": {
     "title": "PaperForge 论文工坊 API",
     "description": "论文一站式平台：学校规则排版、查重预检、自建库纵横互查、AIGC 预检、辅助改写、支付订单与后台管理。",
-    "version": "1.3.0"
+    "version": "2.0.0"
   },
   "paths": {
     "/api/health": {
@@ -43,6 +43,60 @@
         "summary": "Preflight Upload",
         "description": "免费论文体检：结构与引用规范预检（仅内存解析，不保存原文、不创建任务）。",
         "operationId": "preflight_upload_api_preflight_upload_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tools/references": {
+      "post": {
+        "summary": "References From Text",
+        "description": "参考文献工坊（公开、仅内存）：粘贴文献列表，输出 GB/T 7714 常见规范化结果。",
+        "operationId": "references_from_text_api_tools_references_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferencesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tools/references/upload": {
+      "post": {
+        "summary": "References Upload",
+        "description": "参考文献工坊（公开、仅内存）：上传论文/文献文件或表单 text 字段。",
+        "operationId": "references_upload_api_tools_references_upload_post",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2150,6 +2204,22 @@
           "payMethod"
         ],
         "title": "PayOrderBody"
+      },
+      "ReferencesBody": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "default": "json"
+          }
+        },
+        "type": "object",
+        "title": "ReferencesBody"
       },
       "RefundBody": {
         "properties": {

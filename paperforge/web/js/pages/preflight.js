@@ -7,10 +7,10 @@ const ALLOWED_EXT = ['docx', 'pdf', 'txt', 'md', 'markdown'];
 const MAX_MB = 30;
 
 const CHECK_ITEMS = [
-  ['bookOpen', '章节结构', '识别摘要、关键词、绪论、文献综述、研究方法、结果、讨论、结论、参考文献等章节是否齐全，并估算各章篇幅。'],
-  ['quote', '引用与文献', '核对 [n] 与（作者，年份）引用标注，检查正文引用与参考文献表是否一一对应，提示 GB/T 7714 常见格式缺项。'],
-  ['edit', '行文规范', '查看段落/句长分布、长句占比、章节标题数量与重复段落，给出可操作的精简建议。'],
-  ['clipboardCheck', '学术规范', '检查“此处填写 / 待补充 / TODO / XXX”等未完成占位符、空括号与重复粘贴内容。'],
+  ['bookOpen', '章节结构与摘要', '模糊识别“实证结果与分析”“结论与政策建议”等常见标题写法；检查必需章节、摘要篇幅、关键词数量与中英文摘要配套。'],
+  ['quote', '引用与文献', '核对 [n] 与（作者，年份）标注，发现未引用文献、缺失条目、体例混用、重复文献、编号跳号与首次引用顺序。'],
+  ['edit', '行文与表达', '查看段落/句长、标题层级与重复段落，并提示口语化、空泛套话、绝对化表述，给出可操作的修改建议。'],
+  ['clipboardCheck', '学术规范与图表', '检查占位符、空括号与重复粘贴；核对“表1 名称 / 图1 名称”标题与正文引用是否一致、是否重复或跳号。'],
 ];
 
 const GRADE_TONE = (score) => score >= 85 ? 'good' : score >= 70 ? 'mid' : score >= 55 ? 'warn' : 'bad';
@@ -34,24 +34,28 @@ export async function renderPreflight(app) {
         report = null; errorMsg = ''; loading = false; file = null; render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
-      main.querySelector('#pf-download-md')?.addEventListener('click', async (event) => {
-        const btn = event.currentTarget;
-        if (!file) { toast('请重新上传文件后再下载报告', 'warn'); return; }
-        btn.disabled = true;
-        const old = btn.innerHTML;
-        btn.innerHTML = `<span class="spinner"></span>正在生成报告…`;
-        try {
-          const fd = new FormData();
-          fd.append('file', file, file.name);
-          fd.append('format', 'md');
-          const res = await apiDownloadPostForm('/api/preflight/upload', fd, 'paperforge-preflight.md');
-          toast(`已下载体检报告：${res.name}`, 'success');
-        } catch (err) {
-          toast(err.message || '报告下载失败', 'error');
-        } finally {
-          btn.disabled = false; btn.innerHTML = old;
-        }
-      });
+      const bindDownload = (selector, fmt, fallback, label) => {
+        main.querySelector(selector)?.addEventListener('click', async (event) => {
+          const btn = event.currentTarget;
+          if (!file) { toast('请重新上传文件后再下载报告', 'warn'); return; }
+          btn.disabled = true;
+          const old = btn.innerHTML;
+          btn.innerHTML = `<span class="spinner"></span>正在生成${label}…`;
+          try {
+            const fd = new FormData();
+            fd.append('file', file, file.name);
+            fd.append('format', fmt);
+            const res = await apiDownloadPostForm('/api/preflight/upload', fd, fallback);
+            toast(`已下载体检报告：${res.name}`, 'success');
+          } catch (err) {
+            toast(err.message || '报告下载失败', 'error');
+          } finally {
+            btn.disabled = false; btn.innerHTML = old;
+          }
+        });
+      };
+      bindDownload('#pf-download-docx', 'docx', 'paperforge-preflight-report.docx', 'Word 报告');
+      bindDownload('#pf-download-md', 'md', 'paperforge-preflight.md', ' Markdown 报告');
       main.querySelector('#pf-copy-md')?.addEventListener('click', async (event) => {
         const btn = event.currentTarget;
         try {
@@ -108,6 +112,9 @@ export async function renderPreflight(app) {
         const fd = new FormData();
         fd.append('file', file, file.name);
         const result = await api.postForm('/api/preflight/upload', fd, { auth: false });
+        const prev = loadLastSnapshot();
+        result._compare = compareSnapshots(prev, result);
+        saveSnapshot(result);
         report = result;
         loading = false;
         render();
@@ -137,15 +144,17 @@ function introHtml(loading, errorMsg, file) {
   return `
   <section class="pf-intro">
     <div class="pf-intro-copy">
-      <div class="pf-kicker"><span class="pf-kicker-dot"></span>免费 · 免登录 · 不保存原文</div>
+      <div class="pf-kicker"><span class="pf-kicker-dot"></span>体检 2.0 · 免费 · 免登录 · 不保存原文</div>
       <h1>先做一次<em>论文体检</em>，<br>再决定下一步改什么。</h1>
-      <p class="pf-lead">上传你的论文，30 秒内得到结构、引用、行文与学术规范四张体检单。完全免费，原文只在服务器内存中解析，不写入数据库、不需要注册；体检结果会给出按优先级排序的修改清单。</p>
+      <p class="pf-lead">上传你的论文，30 秒内得到结构、引用、行文与学术规范四张体检单，按优先级告诉你先改哪几处。体检 2.0 新增摘要与关键词、图表引用、口语化表达与参考文献核对，并可下载一份可直接批注修改的 Word 报告。</p>
       <div class="pf-intro-tags">
         <span class="pf-tag">${icon('shield')}不落盘</span>
         <span class="pf-tag">${icon('clock')}约 10–30 秒</span>
         <span class="pf-tag">${icon('check')}免登录</span>
-        <span class="pf-tag">${icon('fileText')}支持 Word / PDF / TXT / MD</span>
+        <span class="pf-tag">${icon('fileText')}可下载 Word 报告</span>
+        <span class="pf-tag">${icon('quote')}参考文献工坊联动</span>
       </div>
+      <a class="pf-to-check" href="#/refs">${icon('arrowRight')}去参考文献工坊整理文末文献</a>
       <a class="pf-to-check" href="#/home">${icon('arrowRight')}了解四维查重与 AIGC 预检</a>
     </div>
     <div class="pf-intro-side">
@@ -175,7 +184,7 @@ function introHtml(loading, errorMsg, file) {
         </div>
         ${selected}
         <button class="btn btn-primary btn-lg btn-block mt-16" id="pf-submit" type="button" ${loading ? 'disabled' : ''}>${loading ? '<span class="spinner"></span>正在体检，请稍候…' : `${icon('clipboardCheck')}开始免费体检`}</button>
-        <div class="pf-privacy-note">${icon('shield')}<span>原文只在内存中解析并分析，不写入数据库、不进入日志；体检结果包含脱敏后的文件名（如“我的***.docx”）。</span></div>
+        <div class="pf-privacy-note">${icon('shield')}<span>原文只在内存中解析并分析，不写入数据库、不进入日志；体检结果包含脱敏后的文件名（如“我的***.docx”）。最近一次的分数与问题清单只保存在本机浏览器，方便修改后再体检时对比进步。</span></div>
       </div>
     </section>
 
@@ -210,11 +219,12 @@ function resultHtml(r, file) {
       <div class="pf-kicker"><span class="pf-kicker-dot"></span>体检完成 · ${esc(f.format || 'document')} · 约 ${esc(f.wordCount || 0)} 字</div>
       <h1 class="pf-result-title">${esc(f.name || '论文体检报告')}</h1>
     </div>
-    <div class="row-wrap">
+    <div class="row-wrap pf-result-actions">
+      <button class="btn btn-primary btn-sm" type="button" id="pf-download-docx">${icon('fileText')}下载 Word 报告（可编辑）</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="pf-download-md">${icon('download')}Markdown</button>
       <button class="btn btn-ghost btn-sm" type="button" id="pf-copy-md">${icon('copy')}复制报告</button>
-      <button class="btn btn-ghost btn-sm" type="button" id="pf-download-md">${icon('download')}下载 Markdown 报告</button>
       <button class="btn btn-ghost btn-sm" type="button" id="pf-again">${icon('refresh')}重新体检</button>
-      <a class="btn btn-primary btn-sm" href="#/home">${icon('fileCheck')}去四维检测</a>
+      <a class="btn btn-ghost btn-sm" href="#/home">${icon('fileCheck')}去四维检测</a>
     </div>
   </div>
 
@@ -249,6 +259,7 @@ function resultHtml(r, file) {
       }).join('')}
     </div>
   </section>
+  ${compareHtml(r._compare)}
 
   <section class="card pf-actions-card">
     <div class="card-head">
@@ -286,6 +297,13 @@ function resultHtml(r, file) {
               </div>
             </div>`).join('')}
           </div>
+          ${(st.abstract?.found || st.keywords?.found) ? `<div class="pf-struct-meta">
+            ${st.abstract?.found ? `<div class="pf-struct-pill"><span>${icon('fileText')}摘要</span><b>${st.abstract.isEnglish ? `英文约 ${esc(st.abstract.words)} 词` : `约 ${esc(st.abstract.chars)} 字`}</b><small>${st.abstract.isEnglish ? (st.abstract.englishPresent ? '已配套' : '') : (st.abstract.englishPresent ? '英文摘要已配套' : '未识别到英文摘要')}</small></div>` : ''}
+            ${st.keywords?.found ? `<div class="pf-struct-pill"><span>${icon('list')}关键词</span><b>${esc(st.keywords.count)} 个</b><small>${esc((st.keywords.items || []).slice(0, 5).join('；'))}</small></div>` : ''}
+          </div>` : ''}
+          ${(st.issues || []).length ? `<div class="pf-issue-list mt-12">
+            ${st.issues.map((it) => `<div class="pf-issue pf-sev-${esc(it.severity)}"><span class="pf-issue-dot"></span><div><b>${esc(it.message)}</b></div></div>`).join('')}
+          </div>` : ''}
           ${(st.missing || []).length ? `<div class="pf-missing-hints">
             ${st.missing.map((m) => `<div class="pf-missing-row ${m.required ? 'required' : ''}">${icon(m.required ? 'alert' : 'info')}<div><b>${esc(m.label)}（${m.required ? '必需' : '建议'}）</b><span>${esc(m.hint)}</span></div></div>`).join('')}
           </div>` : ''}
@@ -303,7 +321,10 @@ function resultHtml(r, file) {
       <section class="card">
         <div class="card-head">
           <div><h3>${icon('quote')}引用与参考文献</h3><div class="hint">${esc(ci.note || '基于编号与作者-年份引用的启发式检查')}</div></div>
-          <span class="tag ${(ci.issues || []).some(i => i.severity === 'high') ? 'tag-red' : (ci.issues || []).length ? 'tag-amber' : 'tag-green'}">${esc(ci.score)}/${esc(ci.max)} 分</span>
+          <div class="row-wrap" style="gap:6px">
+            <span class="tag ${(ci.issues || []).some(i => i.severity === 'high') ? 'tag-red' : (ci.issues || []).length ? 'tag-amber' : 'tag-green'}">${esc(ci.score)}/${esc(ci.max)} 分</span>
+            <a class="btn btn-ghost btn-sm" href="#/refs">${icon('wand')}参考文献工坊</a>
+          </div>
         </div>
         <div class="card-body">
           <div class="pf-mini-stats">
@@ -311,6 +332,8 @@ function resultHtml(r, file) {
             <div><strong>${esc(ci.inTextCitationCount || 0)}</strong><span>正文引用标注</span></div>
             <div><strong>${esc(ci.withTypeMarker || 0)}/${esc(ci.referenceCount || 0)}</strong><span>含文献类型标识</span></div>
             <div><strong>${esc(ci.withYear || 0)}/${esc(ci.referenceCount || 0)}</strong><span>含出版年份</span></div>
+            ${(ci.duplicateReferenceCount || 0) > 0 ? `<div class="${ci.duplicateReferenceCount ? 'is-warn' : ''}"><strong>${esc(ci.duplicateReferenceCount)}</strong><span>疑似重复文献</span></div>` : ''}
+            ${(ci.referenceNumberGaps || []).length ? `<div class="is-warn"><strong>${esc(ci.referenceNumberGaps.length)}</strong><span>编号跳号</span></div>` : ''}
           </div>
           ${(ci.issues || []).length ? `<div class="pf-issue-list">
             ${ci.issues.map((it) => `<div class="pf-issue pf-sev-${esc(it.severity)}">
@@ -319,6 +342,7 @@ function resultHtml(r, file) {
           </div>` : '<div class="pf-empty-ok">' + icon('check') + '<span>未发现明显的引用与文献表对应问题。仍建议人工核对学校格式要求。</span></div>'}
           ${(ci.missingReferences || []).length ? `<div class="pf-num-chips"><span>正文引用但文献表缺失：</span>${ci.missingReferences.map(n => `<code>[${esc(n)}]</code>`).join('')}</div>` : ''}
           ${(ci.unusedReferences || []).length ? `<div class="pf-num-chips"><span>文献表列出但疑似未引用：</span>${ci.unusedReferences.map(n => `<code>[${esc(n)}]</code>`).join('')}</div>` : ''}
+          ${(ci.unusedPreviews || []).length ? `<details class="details-box"><summary>${icon('eye')}查看疑似未引用文献预览（${ci.unusedPreviews.length} 条）</summary><div class="pf-entry-list">${ci.unusedPreviews.map(e => `<div><b>[${esc(e.number)}]</b> ${esc(e.text)}</div>`).join('')}</div></details>` : ''}
           ${(ci.entriesPreview || []).length ? `<details class="details-box"><summary>${icon('list')}查看识别到的前 ${ci.entriesPreview.length} 条参考文献</summary><div class="pf-entry-list">${ci.entriesPreview.map(e => `<div>${esc(e)}</div>`).join('')}</div></details>` : ''}
         </div>
       </section>
@@ -327,22 +351,25 @@ function resultHtml(r, file) {
     <div class="stack">
       <section class="card">
         <div class="card-head">
-          <div><h3>${icon('edit')}行文规范</h3><div class="hint">段落与句子长度、章节标题、重复段落</div></div>
+          <div><h3>${icon('edit')}行文规范</h3><div class="hint">段落与句长、口语化 / 套话 / 绝对化表达、重复段落</div></div>
           <span class="tag ${(wr.issues || []).some(i => i.severity === 'high') ? 'tag-red' : (wr.issues || []).some(i => i.severity === 'medium') ? 'tag-amber' : 'tag-green'}">${esc(wr.score)}/${esc(wr.max)} 分</span>
         </div>
         <div class="card-body">
           <div class="pf-highlight-chips">
             ${(wr.highlights || []).map((h) => `<div class="pf-highlight"><span>${esc(h.label)}</span><b>${esc(h.value)}</b></div>`).join('')}
           </div>
+          ${(wr.styleHits || []).length ? `<div class="pf-style-hits">
+            ${wr.styleHits.map((h) => `<span class="pf-style-hit pf-style-${esc(h.category)}"><b>${esc(h.label)}</b> ${esc(h.count)} 处 <small>${esc((h.keywords || []).join('、'))}</small></span>`).join('')}
+          </div>` : ''}
           ${(wr.issues || []).length ? `<div class="pf-issue-list">
             ${wr.issues.map((it) => `<div class="pf-issue pf-sev-${esc(it.severity)}"><span class="pf-issue-dot"></span><div><b>${esc(it.message)}</b>${it.sample ? `<small>示例：${esc(it.sample)}</small>` : ''}</div></div>`).join('')}
-          </div>` : '<div class="pf-empty-ok">' + icon('check') + '<span>段落长度与句子节奏未发现明显问题。</span></div>'}
+          </div>` : '<div class="pf-empty-ok">' + icon('check') + '<span>段落长度、句子节奏与表达风格未发现明显问题。</span></div>'}
         </div>
       </section>
 
       <section class="card">
         <div class="card-head">
-          <div><h3>${icon('clipboardCheck')}学术规范</h3><div class="hint">占位符、空括号、重复粘贴与标题线索</div></div>
+          <div><h3>${icon('clipboardCheck')}学术规范</h3><div class="hint">占位符、空括号、重复粘贴、图表编号与正文引用</div></div>
           <span class="tag ${(co.checks || []).every(c => c.passed) ? 'tag-green' : 'tag-amber'}">${esc(co.score)}/${esc(co.max)} 分</span>
         </div>
         <div class="card-body">
@@ -355,6 +382,14 @@ function resultHtml(r, file) {
           ${(co.placeholderHits || []).length ? `<div class="pf-placeholder-list">
             ${co.placeholderHits.map((h) => `<div><code>${esc(h.keyword)}</code><span>出现 ${esc(h.count)} 次</span><small>${esc(h.sample)}</small></div>`).join('')}
           </div>` : ''}
+          ${(co.figuresTables?.captions || []).length ? `<details class="details-box" open><summary>${icon('list')}识别到的图表标题（${co.figuresTables.captions.length} 个）</summary>
+            <div class="pf-caption-list">
+              ${co.figuresTables.captions.map((c) => {
+                const cited = (co.figuresTables.mentioned?.[c.kind] || []).includes(c.number);
+                return `<div class="pf-caption-row"><b>${esc(c.label)}${esc(c.number)}</b><span>${esc(c.text)}</span><em class="${cited ? 'ok' : 'warn'}">${cited ? '正文已引用' : '正文未引用'}</em></div>`;
+              }).join('')}
+            </div>
+          </details>` : ''}
         </div>
       </section>
 
@@ -362,7 +397,8 @@ function resultHtml(r, file) {
         <div class="pf-next-title">${icon('sparkles')}下一步建议</div>
         <p>把体检里的高优先级问题改完后，再上传定稿做正式查重 / 排版 / 改写。体检本身免费，不创建检测订单，也不会自动扣费。</p>
         <div class="row-wrap">
-          <a class="btn btn-primary btn-sm" href="#/format">${icon('layout')}学校规则排版</a>
+          <a class="btn btn-primary btn-sm" href="#/refs">${icon('quote')}参考文献工坊</a>
+          <a class="btn btn-ghost btn-sm" href="#/format">${icon('layout')}学校规则排版</a>
           <a class="btn btn-ghost btn-sm" href="#/rewrite">${icon('edit')}辅助改写</a>
           <a class="btn btn-ghost btn-sm" href="#/home">${icon('fileCheck')}四维检测</a>
         </div>
@@ -375,4 +411,88 @@ function resultHtml(r, file) {
     <div><div class="disclaimer-title">体检说明</div>${esc(r.disclaimer || '')} · 引擎 ${esc(r.engineVersion || '')}</div>
   </div>
   ${footerHtml()}`;
+}
+
+
+const LAST_KEY = 'pf_preflight_last_v2';
+
+function loadLastSnapshot() {
+  try {
+    const raw = localStorage.getItem(LAST_KEY);
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    if (!snap || typeof snap.score !== 'number' || !Array.isArray(snap.issues)) return null;
+    return snap;
+  } catch {
+    return null;
+  }
+}
+
+function saveSnapshot(r) {
+  try {
+    const snap = {
+      ts: Date.now(),
+      score: Number(r.score) || 0,
+      grade: r.grade || '',
+      engine: r.engineVersion || '',
+      dimensions: (r.dimensions || []).map((d) => ({ key: d.key, label: d.label, score: Number(d.score) || 0, max: Number(d.max) || 0 })),
+      issues: (r.actions || []).map((a) => String(a.title || '')).filter(Boolean),
+    };
+    localStorage.setItem(LAST_KEY, JSON.stringify(snap));
+  } catch {
+    /* 浏览器禁用本地存储时静默跳过，不影响体检 */
+  }
+}
+
+function compareSnapshots(prev, cur) {
+  if (!prev) return null;
+  const curIssues = (cur.actions || []).map((a) => String(a.title || '')).filter(Boolean);
+  const before = new Set(prev.issues || []);
+  const now = new Set(curIssues);
+  const resolved = [...before].filter((x) => !now.has(x));
+  const added = curIssues.filter((x) => !before.has(x));
+  const prevDims = new Map((prev.dimensions || []).map((d) => [d.key, d]));
+  const dims = (cur.dimensions || []).map((d) => {
+    const old = prevDims.get(d.key);
+    const delta = old ? Math.round((Number(d.score) - Number(old.score)) * 10) / 10 : null;
+    return { label: d.label, delta };
+  }).filter((d) => d.delta !== null);
+  const score = Number(cur.score) || 0;
+  const delta = Math.round((score - prev.score) * 10) / 10;
+  return { prevScore: prev.score, prevTs: prev.ts, delta, dims, resolved, added };
+}
+
+function compareHtml(cmp) {
+  if (!cmp) return '';
+  const tone = cmp.delta > 0 ? 'up' : cmp.delta < 0 ? 'down' : 'flat';
+  const deltaText = cmp.delta > 0 ? `+${cmp.delta}` : cmp.delta < 0 ? `${cmp.delta}` : '±0';
+  const when = cmp.prevTs ? new Date(cmp.prevTs).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '上次';
+  const summary = cmp.delta > 0 ? '比上次有进步' : cmp.delta < 0 ? '比上次略低，建议先看新增问题' : '与上次持平';
+  const listHtml = (items, cls, mark) => items.length
+    ? `<ul class="pf-cmp-list ${cls}">${items.slice(0, 4).map((t) => `<li>${mark}${esc(t)}</li>`).join('')}${items.length > 4 ? `<li class="pf-cmp-more">还有 ${items.length - 4} 项…</li>` : ''}</ul>`
+    : '';
+  return `<section class="card pf-compare-card pf-cmp-${tone}">
+    <div class="pf-cmp-head">
+      <div class="pf-cmp-title">${icon('refresh')}与上次体检对比 <small>${esc(when)} · 仅保存在本机浏览器</small></div>
+      <span class="pf-cmp-summary">${summary}</span>
+    </div>
+    <div class="pf-cmp-body">
+      <div class="pf-cmp-score">
+        <div class="pf-cmp-delta">${deltaText}<small>分</small></div>
+        <div class="pf-cmp-from">上次 ${esc(cmp.prevScore)} 分 → 本次 ${esc(Number(cmp.prevScore) + Number(cmp.delta))} 分</div>
+      </div>
+      <div class="pf-cmp-mid">
+        ${cmp.dims.length ? `<div class="pf-cmp-dims">${cmp.dims.map((d) => {
+          const cls = d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : 'flat';
+          const txt = d.delta > 0 ? `+${d.delta}` : d.delta < 0 ? `${d.delta}` : '±0';
+          return `<span class="pf-cmp-dim pf-dim-${cls}">${esc(d.label)} <b>${txt}</b></span>`;
+        }).join('')}</div>` : ''}
+      </div>
+      <div class="pf-cmp-changes">
+        ${cmp.resolved.length ? `<div><b class="pf-cmp-ok">${icon('check')}已解决 ${cmp.resolved.length} 项</b>${listHtml(cmp.resolved, 'ok', '')}</div>` : ''}
+        ${cmp.added.length ? `<div><b class="pf-cmp-new">${icon('alert')}新增 ${cmp.added.length} 项</b>${listHtml(cmp.added, 'new', '')}</div>` : ''}
+        ${!cmp.resolved.length && !cmp.added.length ? `<div class="pf-cmp-same">${icon('info')}问题清单与上次一致，继续按优先修改清单处理即可。</div>` : ''}
+      </div>
+    </div>
+  </section>`;
 }

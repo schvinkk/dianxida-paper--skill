@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.3.0';
+  const VERSION = '2.0.0';
 
   class PaperForgeError extends Error {
     constructor(message, { status = 0, code = '', detail = '', payload = null, url = '' } = {}) {
@@ -239,6 +239,50 @@
       else form.append('file', file, (file && file.name) || 'paper.docx');
       form.append('format', 'md');
       return this.request('POST', '/api/preflight/upload', { form, auth: false, raw: true, fallbackFilename: 'paperforge-preflight.md' });
+    }
+
+    /** 免费论文体检：下载可编辑的 Word (.docx) 体检报告（公开接口，Blob） */
+    preflightReportDocx(file, { fileName = '' } = {}) {
+      const form = new FormData();
+      if (fileName) form.append('file', file, fileName);
+      else form.append('file', file, (file && file.name) || 'paper.docx');
+      form.append('format', 'docx');
+      return this.request('POST', '/api/preflight/upload', { form, auth: false, raw: true, fallbackFilename: 'paperforge-preflight-report.docx' });
+    }
+
+    /**
+     * 参考文献工坊：粘贴文献文本，输出 GB/T 7714 常见规范化结果（公开接口，仅内存）。
+     * @param {string} text 参考文献文本（每行一条，或带 [n] 编号）
+     * @param {object} [options]
+     * @param {'json'|'md'|'docx'} [options.format='json'] json 返回结构化结果；md/docx 返回 BinaryResponse
+     */
+    formatReferences(text, { format = 'json' } = {}) {
+      const fmt = String(format || 'json').toLowerCase();
+      const raw = fmt !== 'json';
+      const fallback = fmt === 'docx' ? 'paperforge-references.docx' : fmt === 'md' ? 'paperforge-references.md' : 'paperforge-references.txt';
+      return this.request('POST', '/api/tools/references', {
+        json: { text, format: fmt }, auth: false, raw, fallbackFilename: fallback,
+      });
+    }
+
+    /**
+     * 参考文献工坊：上传论文或文献文件，自动抽取“参考文献”章节并整理（公开接口，仅内存）。
+     * @param {File|Blob} file
+     * @param {object} [options]
+     * @param {'json'|'md'|'docx'} [options.format='json']
+     * @param {string} [options.fileName]
+     */
+    referencesFromFile(file, { format = 'json', fileName = '' } = {}) {
+      const fmt = String(format || 'json').toLowerCase();
+      const form = new FormData();
+      if (fileName) form.append('file', file, fileName);
+      else form.append('file', file, (file && file.name) || 'paper.docx');
+      form.append('format', fmt);
+      const raw = fmt !== 'json';
+      const fallback = fmt === 'docx' ? 'paperforge-references.docx' : fmt === 'md' ? 'paperforge-references.md' : 'paperforge-references.txt';
+      return this.request('POST', '/api/tools/references/upload', {
+        form, auth: false, raw, fallbackFilename: fallback,
+      });
     }
 
     payCheckOrder(taskId, payMethod) {

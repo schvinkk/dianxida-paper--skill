@@ -14,7 +14,9 @@
 | GET | `/api/health` | 健康检查（服务名、版本、当前模式等非敏感信息） |
 | GET | `/api/privacy` | 公开隐私说明与合规参数（不返回后台敏感字段） |
 | GET | `/api/pricing` | 公开价目表：`items[]`（key/label/unit/unitPriceCents/unitPriceYuan/note）、`comboDiscountPercent`、`comboMinItems`、`classPackagePriceCents/Yuan`、`classPackageCredits`、`currency` |
-| POST | `/api/preflight/upload` | **公开**：免费论文体检。multipart `file`（.docx/.pdf/.txt/.md）+ 可选 `format=md`；仅内存解析、不建任务、不落库；返回 `PreflightReport`（`score/grade/dimensions/structure/citations/writing/compliance/actions/markdown`）；错误码 `file_required / document_parse_error / file_too_large` |
+| POST | `/api/preflight/upload` | **公开**：免费论文体检 2.0（引擎 `preflight-2.0`）。multipart `file`（.docx/.pdf/.txt/.md）+ 可选 `format=json\|md\|markdown\|docx`；仅内存解析、不建任务、不落库；默认返回 `PreflightReport`（`score/grade/dimensions/structure/citations/writing/compliance/actions/markdown`，含摘要/关键词、结构问题、重复文献、编号跳号、口语化提示与图表标题）；`format=docx` 返回可编辑 Word 报告 `paperforge-preflight-report.docx`；错误码 `file_required / document_parse_error / file_too_large / invalid_format` |
+| POST | `/api/tools/references` | **公开**：参考文献工坊（引擎 `references-1.0`）。JSON `{text, format?: json\|md\|markdown\|docx}`；按 GB/T 7714 常见格式整理、补全类型标识、检测重复/缺项/编号问题并从 `[1]` 重编号；错误码 `text_required / text_too_long`（`format=docx` 返回 `paperforge-references.docx`） |
+| POST | `/api/tools/references/upload` | **公开**：上传整篇论文或文献文件（`multipart`：`file` 或 `text` 二选一，可选 `format`）；自动抽取「参考文献」章节并整理；错误码 `file_required / empty_file / file_too_large / document_parse_error / text_too_long`；返回 `ReferencesReport`（`stats/entries/duplicates/numberingIssues/issues/formattedText/markdown`） |
 | POST | `/api/auth/register` | 注册：`{email, password, name?}`，密码 8–128 位；返回 `{token, user}` |
 | POST | `/api/auth/login` | 登录：`{email, password}`；返回 `{token, user}`；每 IP 限流（默认 20 次/分钟） |
 | GET | `/api/auth/me` | 当前用户信息 |
@@ -24,11 +26,17 @@ curl -s http://127.0.0.1:8000/api/pricing
 TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"admin@paperforge.local","password":"Admin@123456"}' | python -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 
-# 免费论文体检（无需令牌；加 -F "format=md" 直接下载 Markdown 报告）
+# 免费论文体检（无需令牌；加 -F "format=md" 直接下载 Markdown 报告，或 format=docx 下载可编辑 Word 报告）
 curl -s -X POST http://127.0.0.1:8000/api/preflight/upload -F "file=@我的论文.docx"
+curl -s -X POST http://127.0.0.1:8000/api/preflight/upload -F "file=@我的论文.docx" -F "format=docx" -o paperforge-preflight-report.docx
+
+# 参考文献工坊（无需令牌）：粘贴文本或上传论文文件，format=docx 直接下载规范化 Word 清单
+curl -s -X POST http://127.0.0.1:8000/api/tools/references -H 'Content-Type: application/json' \
+  -d '{"text":"[1] 王明. 农村物流基础设施对农产品上行的影响. 农业经济问题, 2021, 43(5): 88-96.","format":"json"}'
+curl -s -X POST http://127.0.0.1:8000/api/tools/references/upload -F "file=@我的论文.docx" -F "format=docx" -o paperforge-references.docx
 ```
 
-> 论文体检的评分口径、报告字段与隐私边界见 [`PREFLIGHT.md`](PREFLIGHT.md)。
+> 论文体检的评分口径、报告字段与隐私边界见 [`PREFLIGHT.md`](PREFLIGHT.md)；参考文献工坊的识别规则、报告字段与边界见 [`REFERENCES.md`](REFERENCES.md)。
 
 ## 2. 查重检测与报告
 

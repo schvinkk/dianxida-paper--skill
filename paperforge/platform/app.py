@@ -33,6 +33,9 @@ from ..providers.paperpass import MockPaperPassProvider, PaperPassClient, PaperP
 from ..providers.payments import MockPaymentGateway, PaymentGateway, PaymentGatewayError, build_payment_gateway
 from ..report import render_check_docx, render_check_html, render_check_md, render_check_pdf
 from ..preflight import preflight_document
+from ..preflight_docx import render_preflight_docx
+from ..references import analyze_references, extract_references_from_document
+from ..references_docx import render_references_docx
 from ..rewrite import RewriteError, build_llm_from_env, rewrite_docx, rewrite_text
 from ..text import DocumentParseError, mask_filename, parse_document
 from ..tiers import normalize_tier, premium_on_sale
@@ -241,6 +244,11 @@ class RefundBody(BaseModel):
 
 class ComplaintPatchBody(BaseModel):
     status: str
+
+
+class ReferencesBody(BaseModel):
+    text: str = ""
+    format: str = "json"
 
 
 # ---------------------------------------------------------------------------
@@ -623,7 +631,75 @@ def create_app(
                 media_type="text/markdown; charset=utf-8",
                 headers={"Content-Disposition": 'attachment; filename="paperforge-preflight.md"'},
             )
+        if fmt == "docx":
+            return Response(
+                content=render_preflight_docx(report),
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={"Content-Disposition": 'attachment; filename="paperforge-preflight-report.docx"'},
+            )
         return report
+
+    def _references_response(report: dict[str, Any], fmt: str) -> Any:
+        fmt = (fmt or "json").strip().lower()
+        if fmt in {"md", "markdown"}:
+            return Response(
+                content=report.get("markdown") or "",
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="paperforge-references.md"'},
+            )
+        if fmt == "docx":
+            return Response(
+                content=render_references_docx(report),
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={"Content-Disposition": 'attachment; filename="paperforge-references.docx"'},
+            )
+        return report
+
+    @app.post("/api/tools/references")
+    def references_from_text(body: ReferencesBody):
+        """参考文献工坊（公开、仅内存）：粘贴文献列表，输出 GB/T 7714 常见规范化结果。"""
+        text = (body.text or "").strip()
+        if not text:
+            raise bad_request("请粘贴参考文献文本（每行一条，或带 [n] 编号）", "text_required")
+        if len(text) > 200_000:
+            raise ServiceError("参考文献文本过长（上限约 20 万字符），请分批整理", 413, "text_too_long")
+        report = analyze_references(text)
+        report["source"] = {"mode": "text", "fileName": "", "format": "txt"}
+        report["markdown"] = report.get("markdown") or ""
+        return _references_response(report, body.format)
+
+    @app.post("/api/tools/references/upload")
+    async def references_upload(request: Request):
+        """参考文献工坊（公开、仅内存）：上传论文/文献文件或表单 text 字段。"""
+        s = _st(request)
+        fields, files = await read_multipart(request, s.settings.max_upload_bytes + 2 * 1024 * 1024)
+        info = file_one(files, "file")
+        text_field = (field_one(fields, "text") or "").strip()
+        if info is None and not text_field:
+            raise bad_request("请上传论文/文献文件，或粘贴参考文献文本", "file_required")
+        source = {"mode": "text", "fileName": "", "format": "txt"}
+        if info is not None:
+            data = info.get("data") or b""
+            if not data:
+                raise bad_request("上传文件为空", "empty_file")
+            if len(data) > s.settings.max_upload_bytes:
+                raise ServiceError(f"文件超过大小上限（{s.settings.max_upload_mb} MB）", 413, "file_too_large")
+            filename = info.get("filename") or "references.docx"
+            ext = (filename.rsplit(".", 1)[-1] if "." in filename else "").lower()
+            try:
+                text = extract_references_from_document(data, filename, max_bytes=s.settings.max_upload_bytes)
+            except DocumentParseError as exc:
+                raise ServiceError(f"文档解析失败：{exc}", 400, "document_parse_error") from exc
+            except Exception as exc:
+                raise ServiceError("文档解析失败，请确认上传的是有效的 .docx / .pdf / .txt / .md 文件", 400, "document_parse_error") from exc
+            source = {"mode": "file", "fileName": mask_filename(filename), "format": ext or "txt"}
+        else:
+            text = text_field
+            if len(text) > 200_000:
+                raise ServiceError("参考文献文本过长（上限约 20 万字符），请分批整理", 413, "text_too_long")
+        report = analyze_references(text)
+        report["source"] = source
+        return _references_response(report, field_one(fields, "format") or "json")
 
     @app.get("/api/pricing")
     def pricing_public(request: Request):
