@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import {
-  applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT,
+  applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
   SimilarityEngine, detectHeuristic, rewriteTextLocal, protect, restore,
   extractDocxParagraphs, buildDocx, runCheck, ENGINE_VERSION, readZip, readZipEntry,
@@ -123,8 +123,7 @@ test("三档模式都能跑通", () => {
 });
 
 test("docx 正文提取", async () => {
-  // 用引擎自带的 buildDocx 生成测试样本，避免依赖未入库的二进制 fixture
-  const bytes = buildDocx([{ text: "信息技术论文", heading: true }, { text: SAMPLE_A }]);
+  const bytes = new Uint8Array(readFileSync(samplePath));
   const paras = await extractDocxParagraphs(bytes);
   assert.ok(paras.length >= 2);
   assert.match(paras[0], /信息技术|论文/);
@@ -198,4 +197,54 @@ test("排版产物仍是合法 zip，且写入了黑体/字号", async () => {
   assert.ok(xml.includes("黑体"), "标题应写入黑体");
   assert.ok(xml.includes('w:outlineLvl w:val="0"'), "章标题应带大纲级别（目录要用）");
   assert.ok(xml.includes("w:pgMar"), "应写入页边距");
+});
+
+
+test("论文体检：缺章/悬空引用/占位符能被指出", () => {
+  const text = `示例题目
+第一章 绪论
+本研究讨论高校教务管理信息化问题，引用文献[1]。
+结果与分析
+数据显示效率提升[3]，此处待补充具体数据。
+参考文献
+[1] 张三. 高校教务管理信息系统研究[J]. 现代教育技术, 2023.
+[2] 李四. 教育信息化概论[M]. 北京: 高等教育出版社, 2021.
+`;
+  const r = preflightText(text);
+  assert.equal(r.engineVersion, "preflight-2.0-web");
+  assert.ok(r.score >= 0 && r.score <= 100);
+  assert.equal(r.dimensions.length, 4);
+  const codes = [...r.structure.issues, ...r.citations.issues, ...r.compliance.issues].map((x) => x.code);
+  assert.ok(codes.includes("placeholder"), "应发现占位符");
+  assert.ok(codes.includes("cited_but_missing"), "应发现正文引用 [3] 没有对应条目");
+  assert.ok(codes.includes("reference_not_cited"), "应发现 [2] 未被引用");
+  assert.ok(r.structure.missing.some((m) => m.key === "abstract"), "应提示缺摘要");
+  assert.ok(r.actions.length > 0);
+});
+
+test("论文体检：文档齐全时分数明显更高", () => {
+  const good = `调研题目
+摘要
+本文以某高校为例，分析教务系统在排课、选课与成绩管理中的实际使用情况，共回收有效问卷 312 份，有效率 93.4%。结果显示排课效率提升明显，成绩管理模块使用率偏低，需要针对性优化。
+关键词
+教务系统；高校；排课；问卷
+绪论
+教务管理信息化是高校数字化的基础环节，本文关注其真实使用体验。
+文献综述
+已有研究多聚焦功能清单，缺少使用体验层面的实证证据[1]。
+研究方法
+采用问卷调查与访谈相结合的方式，样本来自三所高校的在读学生与教务人员。
+结果与分析
+排课模块的平均处理时间由 2021 年的 4.5 小时下降至 2023 年的 1.2 小时[1]，与文献[2]的结论一致。
+讨论
+结果说明流程再造比单纯上线系统更关键，这与已有观察相符。
+结论
+教务系统的深度应用对管理效率有提升，但需要配套培训与制度约束。
+参考文献
+[1] 张三. 高校教务管理信息系统研究[J]. 现代教育技术, 2023, 33(4): 12-18.
+[2] 李四. 教育信息化概论[M]. 北京: 高等教育出版社, 2021.
+`;
+  const r = preflightText(good);
+  assert.ok(r.score >= 80, "齐全文档应得高分，实际 " + r.score);
+  assert.ok(r.structure.presentCount >= 7);
 });
