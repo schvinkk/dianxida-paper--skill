@@ -17,7 +17,7 @@ import { detectHeuristic } from "./aigc.js";
 import { assembleDocument, normalizeForMatch, makeExcerpt, estimateCitationRate } from "./text.js";
 import { preflightText } from "./preflight.js";
 
-export const ENGINE_VERSION = "web-engine-1.0.0";
+export const ENGINE_VERSION = "web-engine-1.1.0";
 
 /* 一次跑完：文本特征（字数/段落）+ 自建库互查（可选）+ AIGC 预检（可选）。 */
 
