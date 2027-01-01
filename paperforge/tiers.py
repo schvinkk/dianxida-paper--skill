@@ -14,8 +14,11 @@ from typing import Any, Iterable
 # ---------------------------------------------------------------------------
 
 TIER_STANDARD = "standard"
-TIER_PREMIUM = "premium"
-TIERS = (TIER_STANDARD, TIER_PREMIUM)
+TIER_ENHANCED = "enhanced"
+# 兼容旧名字：老调用方仍传 premium，内部统一当 enhanced 处理
+TIER_PREMIUM = TIER_ENHANCED
+TIERS = (TIER_STANDARD, TIER_ENHANCED)
+TIER_ALIASES = {"premium": TIER_ENHANCED, "enhanced": TIER_ENHANCED, "standard": TIER_STANDARD}
 
 TIER_META: dict[str, dict[str, Any]] = {
     TIER_STANDARD: {
@@ -25,17 +28,18 @@ TIER_META: dict[str, dict[str, Any]] = {
         "desc": "公开学术源查重 + AIGC 预检 + 辅助改写 + 自建库互检 + 排版",
         "items": ["academic", "aigc", "private", "rewrite", "format"],
     },
-    TIER_PREMIUM: {
-        "key": TIER_PREMIUM,
-        "label": "高级版",
-        "tagline": "付费上游 · 预约中",
-        "desc": "PaperPass 全库比对 + 朱雀 AIGC + BunnyScholar 改写（另含标准版全部能力）",
-        "items": ["paperpass", "academic", "aigc", "private", "rewrite", "format"],
+    TIER_ENHANCED: {
+        "key": TIER_ENHANCED,
+        "label": "增强包",
+        "tagline": "AIGC 分段检测 + 专业改写，全量放开",
+        "desc": "朱雀 AIGC 分段检测全量 + BunnyScholar 专业改写（降重 / 降 AI）+ 学术源上限提升；另含标准版全部能力。PaperPass 为可选上游，接入后才出现。",
+        "items": ["academic", "aigc", "private", "rewrite", "format", "paperpass"],
     },
 }
 
-# 检测项 → 属于哪个版本（高版本才有的能力单列）
-PREMIUM_ONLY_ITEMS = ("paperpass",)
+# 检测项 → 属于哪个版本（高版本才有的能力单列；PaperPass 现在是可选上游）
+ENHANCED_ONLY_ITEMS = ("paperpass",)
+PREMIUM_ONLY_ITEMS = ENHANCED_ONLY_ITEMS  # 兼容旧名
 STANDARD_ITEMS = ("academic", "aigc", "private", "rewrite", "format")
 
 ITEM_LABELS: dict[str, str] = {
@@ -60,11 +64,14 @@ PREMIUM_UPSTREAM_COST_PER_1000_CENTS: dict[str, int] = {
 def normalize_tier(raw: Any) -> str:
     """把外部传进来的 tier 归一：空值/未知值回落 standard（第一阶段默认版本）。"""
     value = str(raw or "").strip().lower()
-    return value if value in TIERS else TIER_STANDARD
+    return TIER_ALIASES.get(value, TIER_STANDARD)
 
 
-def is_premium(tier: Any) -> bool:
-    return normalize_tier(tier) == TIER_PREMIUM
+def is_enhanced(tier: Any) -> bool:
+    return normalize_tier(tier) == TIER_ENHANCED
+
+# 兼容旧名
+is_premium = is_enhanced
 
 
 def items_for_tier(tier: Any) -> list[str]:
@@ -77,12 +84,27 @@ def disallowed_items(tier: Any, check_types: Iterable[str]) -> list[str]:
     return [t for t in (check_types or []) if t not in allowed]
 
 
-def premium_on_sale(settings: Any = None, upstream: Any = None) -> bool:
-    """高级版是否真的可卖：上游通了才开，没通就只是「预约中」。"""
-    mode = str(getattr(settings, "paperpass_mode", "") or "").lower()
-    if upstream is not None:
-        mode = str(getattr(upstream, "paperpass_mode", mode) or mode).lower()
-    return mode == "http"
+def enhanced_on_sale(settings: Any = None, upstream: Any = None) -> bool:
+    """增强包是否可卖。
+
+    判定不再以 PaperPass 为前置：只要 AIGC（朱雀）与专业改写（BunnyScholar）任一可用，
+    增强包就能开卖；PaperPass 若后续接通，"paperpass" 检测项会自动多出来。
+    """
+    def _flag(obj: Any, name: str, default: bool = False) -> bool:
+        value = getattr(obj, name, None)
+        return bool(value) if value is not None else default
+
+    if upstream is not None and getattr(upstream, "enhanced_on_sale", None) is not None:
+        return bool(getattr(upstream, "enhanced_on_sale"))
+
+    aigc_ok = _flag(settings, "aigc_configured") or _flag(upstream, "aigc_configured")
+    rewrite_ok = _flag(settings, "rewrite_configured") or _flag(upstream, "rewrite_configured")
+    pp_mode = str(getattr(upstream, "paperpass_mode", None) or getattr(settings, "paperpass_mode", "") or "").lower()
+    paperpass_ok = pp_mode == "http"
+    return bool(aigc_ok or rewrite_ok or paperpass_ok)
+
+# 兼容旧名
+premium_on_sale = enhanced_on_sale
 
 
 # ---------------------------------------------------------------------------
@@ -167,25 +189,21 @@ def tier_catalog(pricing: Any = None, *, premium_live: bool = False) -> dict:
 # 成本与毛利（后台用；不对外暴露）
 # ---------------------------------------------------------------------------
 
-def upstream_cost_cents(check_types: Iterable[str], word_count: int, tier: Any = TIER_STANDARD) -> int:
-    """按千字估上游成本（分）。标准版走本地/免费引擎，成本为 0；高级版才计第三方成本。"""
+def upstream_cost_cents(check_types: Iterable[str], word_count: int) -> int:
+    """按千字估上游成本（分）。标准版项目成本为 0。"""
     wc = max(1, int(word_count or 0))
     total = 0
-    premium = normalize_tier(tier) == TIER_PREMIUM
     for key in (check_types or []):
-        k = str(key)
-        if not premium and k not in PREMIUM_ONLY_ITEMS:
-            continue
-        unit = PREMIUM_UPSTREAM_COST_PER_1000_CENTS.get(k)
+        unit = PREMIUM_UPSTREAM_COST_PER_1000_CENTS.get(str(key))
         if unit:
             total += (wc * unit + 999) // 1000
     return total
 
 
-def margin(order_amount_cents: int, check_types: Iterable[str], word_count: int, tier: Any = TIER_STANDARD) -> dict:
+def margin(order_amount_cents: int, check_types: Iterable[str], word_count: int) -> dict:
     """单笔毛利：收入 − 上游成本。标准版成本为 0，毛利=收入。"""
     revenue = int(order_amount_cents or 0)
-    cost = upstream_cost_cents(check_types, word_count, tier)
+    cost = upstream_cost_cents(check_types, word_count)
     return {
         "revenueCents": revenue,
         "upstreamCostCents": cost,
@@ -205,7 +223,7 @@ def margin_summary(orders: Iterable[dict], pricing: Any = None) -> dict:
         wc = int(o.get("wordCount", o.get("word_count", 0)) or 0)
         types = o.get("checkTypes", o.get("check_types", [])) or []
         tier = normalize_tier(o.get("tier"))
-        cost = upstream_cost_cents(types, wc, tier)
+        cost = upstream_cost_cents(types, wc)
         total_rev += amount
         total_cost += cost
         slot = by_tier[tier]
@@ -224,7 +242,7 @@ def margin_summary(orders: Iterable[dict], pricing: Any = None) -> dict:
 __all__ = [
     "TIER_STANDARD", "TIER_PREMIUM", "TIERS", "TIER_META", "ITEM_LABELS",
     "STANDARD_ITEMS", "PREMIUM_ONLY_ITEMS",
-    "normalize_tier", "is_premium", "items_for_tier", "disallowed_items", "premium_on_sale",
+    "normalize_tier", "is_premium", "is_enhanced", "items_for_tier", "disallowed_items", "premium_on_sale", "enhanced_on_sale",
     "sku_catalog", "bundles", "tier_catalog",
     "upstream_cost_cents", "margin", "margin_summary",
 ]
