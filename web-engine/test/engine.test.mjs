@@ -330,3 +330,21 @@ test("段落级对齐：能指出第几段与库内文档相似", () => {
   assert.ok(byIdx[1] && byIdx[1].sourceId === "s1" && byIdx[1].similarity > 80, "第 2 段应对上 s1");
   assert.ok(byIdx[2] && byIdx[2].sourceId === "s2" && byIdx[2].similarity > 80, "第 3 段应对上 s2");
 });
+
+
+test("改写：重复连接词只换第二处，且不动数字与引用", () => {
+  const t = "因此，样本共 312 份。因此，结论具有参考价值[1]。因此，仍需扩大样本。";
+  const r = rewriteTextLocal(t, "balanced");
+  assert.ok(r.rewrittenText.includes("312"), "数字不能被改");
+  assert.ok(r.rewrittenText.includes("[1]"), "引用标注不能被改");
+  const first = r.rewrittenText.indexOf("因此");
+  const second = r.rewrittenText.indexOf("因此", first + 2);
+  assert.ok(second < 0 || r.rewrittenText.indexOf("据此") >= 0, "第二处应换成同义连接词");
+  assert.ok(r.changes.some((c) => c.type === "connective" || c.reason.includes("重复使用")), "应有连接词替换记录");
+});
+
+test("改写：新增学术套话规则生效（light 模式至少一处）", () => {
+  const r = rewriteTextLocal("综上所述，该方案具有一定的参考价值，取得了良好的效果。", "light");
+  assert.ok(r.changesCount > 0, "应至少有 1 处改动");
+  assert.ok(!/综上所述/.test(r.rewrittenText), "套话应被替换");
+});
