@@ -54,6 +54,43 @@ function overlap(aS, aE, bS, bE) {
   return Math.max(0, Math.min(aE, bE) - Math.max(aS, bS));
 }
 
+
+/* ---------------- 引用感知 ----------------
+   直接引用（引号内）和「句子后面跟着 [n] 引用标注」都属于正常引用，不该算作重复。
+   这里把它们标成「可豁免区间」，再算一个「扣除引用后的相似度」。 */
+const QUOTE_PAIRS = [["\u201c", "\u201d"], ["\u300c", "\u300d"], ["\u300e", "\u300f"], ['"', '"'], ["\u2018", "\u2019"]];
+const CITE_TAIL = /\[\d{1,3}(?:\s*[-\u2013\u2014~,\uff0c]\s*\d{1,3})*\]\s*$/;
+
+export function citationSpans(text) {
+  const src = String(text || "");
+  const spans = [];
+  for (const [open, close] of QUOTE_PAIRS) {
+    let from = 0;
+    while (true) {
+      const i = src.indexOf(open, from);
+      if (i < 0) break;
+      const j = src.indexOf(close, i + 1);
+      if (j < 0) break;
+      if (j - i >= 12) spans.push([i, j + 1]);
+      from = j + 1;
+    }
+  }
+  /* 句末带 [n] 的句子（按中文句号/问号/感叹号切分） */
+  const re = /[^\u3002\uff01\uff1f!?\n]+[\u3002\uff01\uff1f!?]?/g;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    const piece = m[0];
+    if (CITE_TAIL.test(piece.trim()) && piece.trim().length >= 12) spans.push([m.index, m.index + piece.length]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [a, b] of spans) {
+    if (merged.length && a <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], b);
+    else merged.push([a, b]);
+  }
+  return merged;
+}
+
 const round1 = (x) => Math.round(x * 10) / 10;
 
 /* ---------------- SimHash（64 位）+ 汉明距离 ----------------
@@ -119,6 +156,47 @@ export class SimilarityEngine {
     return this.findRunsWithSet(qNorm, new Set(gramHashes(sourceNorm, k)));
   }
 
+  /* 段落级对齐：逐段找最相似的库内文档，输出「第 i 段 ↔ 某文档 相似 xx%」。 */
+  alignParagraphs(queryParagraphs, sources, opts = {}) {
+    const minChars = Math.max(20, Number(opts.minChars) || 40);
+    const top = Math.max(1, Number(opts.top) || 12);
+    const paras = (queryParagraphs || []).map((t, i) => ({ index: i, text: String(t || "").trim() })).filter((p) => p.text.length >= minChars);
+    if (!paras.length || !sources || !sources.length) return [];
+    const prepared = sources.map((src) => ({
+      src,
+      norm: src.norm != null ? src.norm : normalizeForMatch(src.text || "").norm,
+      set: null,
+    })).filter((x) => x.norm.length >= this.k);
+    for (const item of prepared) item.set = new Set(gramHashes(item.norm, this.k));
+
+    const rows = [];
+    for (const para of paras) {
+      const qNorm = normalizeForMatch(para.text).norm;
+      if (qNorm.length < this.k) continue;
+      let best = null;
+      for (const item of prepared) {
+        const runs = this.findRunsWithSet(qNorm, item.set);
+        if (!runs.length) continue;
+        const matched = coveredLength(runs);
+        const sim = round1(Math.min(100, (matched / qNorm.length) * 100));
+        if (!best || sim > best.similarity) best = { similarity: sim, matchedChars: matched, src: item.src };
+      }
+      if (best && best.similarity > 0) {
+        rows.push({
+          paragraphIndex: para.index,
+          preview: para.text.slice(0, 80),
+          chars: qNorm.length,
+          similarity: best.similarity,
+          matchedChars: best.matchedChars,
+          sourceId: best.src.id,
+          sourceTitle: best.src.title,
+        });
+      }
+    }
+    rows.sort((a, b) => b.similarity - a.similarity);
+    return rows.slice(0, top);
+  }
+
   /* 待查文本 vs 一组来源文档（自建库纵向互查）。 */
   check(queryText, sources, opts = {}) {
     const maxFragments = opts.maxFragments || MAX_FRAGMENTS;
@@ -176,6 +254,27 @@ export class SimilarityEngine {
     const overallMatched = coveredLength(allIntervals);
     result.similarity = round1(Math.min(100, (overallMatched / total) * 100));
     result.matchedChars = overallMatched;
+
+    /* 扣除「正常引用」后的相似度：引号内容 + 带 [n] 的句子不算重复 */
+    if (opts.quoteAware !== false) {
+      const spans = citationSpans(queryText);
+      let exemptNorm = 0;
+      for (const [os, oe] of spans) {
+        const seg = normalizeForMatch(String(queryText).slice(os, oe));
+        exemptNorm += seg.norm.length;
+      }
+      const exempt = Math.min(exemptNorm, total);
+      const effectiveTotal = Math.max(0, total - exempt);
+      let citedMatched = 0;
+      for (const [s0, e0] of allIntervals) citedMatched += Math.max(0, e0 - s0);
+      const effectiveMatched = Math.max(0, overallMatched - Math.min(citedMatched, exempt));
+      result.paragraphs = this.alignParagraphs(opts.paragraphs || String(queryText).split(/\n+/), sources, { top: opts.paragraphTop || 10 });
+      result.quota = {
+        exemptChars: exempt,
+        exemptRate: total ? round1((exempt / total) * 100) : 0,
+        similarityExcludingQuotes: effectiveTotal ? round1(Math.min(100, (effectiveMatched / effectiveTotal) * 100)) : 0,
+      };
+    }
 
     const sourcesSummary = perSource
       .slice()
