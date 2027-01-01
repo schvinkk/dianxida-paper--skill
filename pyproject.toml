@@ -8,8 +8,8 @@ dynamic = ["version"]
 description = "PaperForge 论文工坊：学校规则排版、PaperPass/公开学术源/自建库/AIGC 多引擎预检、辅助改写与可商用计费平台（Skill / CLI / Web SPA / HTTP API / JS SDK）"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
-authors = [{ name = "schvinkk" }]
+license = { text = "LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0" }
+authors = [{ name = "Schvinkk · ZFluentK" }]
 keywords = ["thesis", "paper-check", "plagiarism", "aigc", "docx", "formatting", "fastapi", "skill"]
 classifiers = [
   "Programming Language :: Python :: 3",
