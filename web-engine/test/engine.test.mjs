@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import {
   applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
-  SimilarityEngine, detectHeuristic, rewriteTextLocal, protect, restore,
+  SimilarityEngine, simhash64, hamming64, detectHeuristic, rewriteTextLocal, protect, restore,
   extractDocxParagraphs, buildDocx, runCheck, ENGINE_VERSION, readZip, readZipEntry,
 } from "../index.js";
 
@@ -247,4 +247,52 @@ test("论文体检：文档齐全时分数明显更高", () => {
   const r = preflightText(good);
   assert.ok(r.score >= 80, "齐全文档应得高分，实际 " + r.score);
   assert.ok(r.structure.presentCount >= 7);
+});
+
+
+test("SimHash：近重复距离小、不相关距离大", () => {
+  const a = "本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，回收有效问卷三百一十二份。";
+  const b = "本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，回收有效问卷312份。";
+  const c = "完全无关的另一段文字，讲的是气候变暖对海洋生态与极地冰川的系统性影响。";
+  const ha = simhash64(a);
+  assert.ok(hamming64(ha, simhash64(b)) < 16, "近似文本应小于 16");
+  assert.ok(hamming64(ha, simhash64(c)) > 20, "无关文本应大于 20");
+});
+
+test("SimHash 粗筛：库大时跳过明显不同的文档，且不漏掉相似文档", () => {
+  const engine = new SimilarityEngine();
+  // 正文要 ≥200 字才会触发粗筛（短文本走逐字比对更准）
+  const query = ("本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，对三所高校的教务人员与在校学生开展调研，"
+    + "共发放问卷三百五十份，回收有效问卷三百一十二份，有效回收率为百分之八十九点一。"
+    + "结果显示排课模块的平均处理時間由二〇二一年的四点五小时下降至二〇二三年的一点二小时，"
+    + "成绩管理模块的使用率仅为百分之四十七，明显低于排课与选课模块。"
+    + "访谈资料进一步说明，成绩管理模块的操作路径较长、权限设置复杂，是使用率偏低的主要原因。").repeat(1);
+  const sources = [];
+  for (let i = 0; i < 40; i++) {
+    sources.push({
+      id: "far" + i, title: "无关" + i,
+      text: ("气候变暖对海洋生态的影响研究，涉及极地冰川、洋流变化与渔业资源的重新分布；"
+        + "该研究以近三十年卫星观测数据为基础，分析表层温度、盐度与浮游生物量的长期趋势，编号" + i + "。").repeat(2),
+    });
+  }
+  sources.push({ id: "near", title: "相似", text: query });
+  // 粗筛是显式开启的（默认逐字比对更准）
+  const plain = engine.check(query, sources);
+  assert.equal(plain.prefilter.used, false, "默认不开粗筛");
+  assert.ok(plain.similarity > 80, "默认也能识别相似文档");
+
+  const r = engine.check(query, sources, { prefilter: true, maxHamming: 20 });
+  assert.ok(r.prefilter.used, "显式开启后应该启用粗筛");
+  assert.ok(r.prefilter.skipped > 0, "应该跳过部分无关文档");
+  assert.ok(r.similarity > 80, "相似文档仍应被识别，实际 " + r.similarity);
+  assert.equal(r.sources[0].id, "near");
+});
+
+test("关掉粗筛结果一致", () => {
+  const engine = new SimilarityEngine();
+  const query = "本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，回收有效问卷三百一十二份。";
+  const sources = [{ id: "s1", text: query }];
+  const a = engine.check(query, sources);
+  const b = engine.check(query, sources, { noPrefilter: true });
+  assert.equal(a.similarity, b.similarity);
 });
