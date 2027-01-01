@@ -8,7 +8,7 @@ import {
   applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
   SimilarityEngine, LibraryIndex, simhash64, hamming64, citationSpans, detectHeuristic, rewriteTextLocal, protect, restore,
-  extractDocxParagraphs, buildDocx, runCheck, mergeReport, ENGINE_VERSION, readZip, readZipEntry,
+  extractDocxParagraphs, buildDocx, runCheck, mergeReport, renderReportMarkdown, ENGINE_VERSION, readZip, readZipEntry,
 } from "../index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -400,4 +400,21 @@ test("库索引：查询过短时回退全量，不会漏检", () => {
   const idx = new LibraryIndex(docs);
   const r = new SimilarityEngine().check("排课模块的平均处理时间由四点五小时下降至一点二小时。", docs, { index: idx });
   assert.ok(r.similarity > 80, "短查询也应该命中最相似文档，实际 " + r.similarity);
+});
+
+
+test("Markdown 报告：包含重复率、引用豁免、段落对齐与体检建议", () => {
+  const text = "论文题目\n摘要\n本文以某高校教务系统为对象，采用问卷与访谈相结合的混合方法，回收有效问卷三百一十二份。\n"
+    + "关键词\n教务系统；高校\n绪论\n教务管理信息化是高校数字化的基础环节[1]。\n"
+    + "研究方法\n采用问卷调查与访谈相结合的方式，样本来自三所高校，覆盖教务人员与在校学生。\n"
+    + "结果与分析\n排课模块的平均处理时间由四点五小时下降至一点二小时。\n结论\n系统成熟度仍需提升。\n"
+    + "参考文献\n[1] 张三. 高校教务管理信息系统研究[J]. 现代教育技术, 2023.";
+  const lib = [{ id: "s1", title: "往届论文A", text: "采用问卷调查与访谈相结合的方式，样本来自三所高校，覆盖教务人员与在校学生。" }];
+  const r = runCheck({ text, library: lib, preflight: true });
+  const md = renderReportMarkdown(r, { title: "测试报告" });
+  assert.ok(md.includes("# 测试报告"));
+  assert.ok(md.includes("重复率"));
+  assert.ok(md.includes("规范性体检"));
+  assert.ok(md.includes("段落对齐") || md.includes("来源"), "应有来源或段落对齐表");
+  assert.ok(md.includes("——") === false);
 });
