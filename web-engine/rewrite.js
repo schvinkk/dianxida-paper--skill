@@ -27,6 +27,22 @@ export const PHRASE_RULES = [
   ["随着时代的变迁", ["随着外部条件变化"], "减少套话"],
   ["至关重要", ["十分关键", "很关键"], "表达更平实"],
   ["不可忽视", ["不容忽略", "需要重视"], "表达更平实"],
+  ["大量研究表明", ["已有较多研究指出", "多项研究显示"], "弱化笼统引证"],
+  ["国内外学者普遍认为", ["不少研究者认为", "学界多认为"], "弱化笼统引证"],
+  ["取得了良好的效果", ["效果较为理想", "效果符合预期"], "减少空泛评价"],
+  ["具有一定的参考价值", ["可供参考", "有参考意义"], "表达更简洁"],
+  ["本文旨在", ["本文希望", "本文尝试"], "减少模板化开篇"],
+  ["本文主要研究", ["本文重点考察", "本文聚焦"], "减少模板化开篇"],
+  ["从整体上看", ["总体而言", "整体来看"], "弱化套话"],
+  ["在一定程度上", ["在某种程度上", "部分地"], "弱化套话"],
+  ["进一步地", ["进一步来看", "在此基础上"], "减少重复连接"],
+  ["与此同时", ["同时", "在此同时"], "减少重复连接"],
+  ["也就是说", ["换言之", "即"], "表达更简洁"],
+  ["为了更好地", ["为更有效地", "为更好地"], "细化表达"],
+  ["得到了广泛的应用", ["被广泛使用", "应用较为普遍"], "表达更平实"],
+  ["起到了积极的作用", ["产生了积极作用", "发挥了正面作用"], "表达更平实"],
+  ["存在一定的问题", ["存在一些问题", "尚有不足"], "表达更简洁"],
+  ["不容乐观", ["仍不理想", "仍待改善"], "表达更平实"],
 ];
 
 const PROTECT_RE = new RegExp(
@@ -119,6 +135,38 @@ function rewriteSentence(sentence, mode, counter, changes) {
   return out;
 }
 
+/* 重复连接词多样化：同一段里连续两句都用同一个连接词时，第二处换个说法 */
+const CONNECTIVE_ALT = {
+  "因此": ["据此", "由此", "于是"],
+  "但是": ["不过", "然而", "只是"],
+  "然而": ["不过", "但", "可是"],
+  "此外": ["另外", "与此同时", "还有一点"],
+  "所以": ["因而", "这也意味着", "基于此"],
+};
+
+function diversifyConnectives(text, mode, changes) {
+  if (mode === "light") return text;
+  let out = text;
+  for (const [word, alts] of Object.entries(CONNECTIVE_ALT)) {
+    const idx = out.indexOf(word);
+    if (idx < 0) continue;
+    const second = out.indexOf(word, idx + word.length);
+    if (second < 0) continue;
+    const alt = alts[0];
+    const next = out.slice(0, second) + alt + out.slice(second + word.length);
+    if (next !== out) {
+      changes.push({
+        type: "connective",
+        original: display(out).slice(Math.max(0, second - 20), second + 20),
+        replacement: display(next).slice(Math.max(0, second - 20), second + 20),
+        reason: `同一段重复使用「${word}」，替换为「${alt}」`,
+      });
+      out = next;
+    }
+  }
+  return out;
+}
+
 const ENUM_TRANSFORM = (text) =>
   text.replace(
     /首先[，,]\s*([^；;。]{4,80})[；;]\s*其次[，,]\s*([^；;。]{4,80})[；;]\s*(?:再次|最后)[，,]\s*([^；;。]{4,120})。/,
@@ -143,7 +191,8 @@ function rewriteParagraph(paragraph, mode, counter, changes) {
   const { protectedText, tokens } = protect(pre);
   const sentences = protectedText.match(SENTENCE_RE);
   if (!sentences) return paragraph;
-  const rewritten = sentences.map((s) => rewriteSentence(s, mode, counter, changes)).join("");
+  let rewritten = sentences.map((s) => rewriteSentence(s, mode, counter, changes)).join("");
+  rewritten = diversifyConnectives(rewritten, mode, changes);
   return restore(rewritten, tokens);
 }
 
