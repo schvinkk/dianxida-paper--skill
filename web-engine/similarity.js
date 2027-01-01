@@ -158,7 +158,7 @@ export class SimilarityEngine {
 
   /* 段落级对齐：逐段找最相似的库内文档，输出「第 i 段 ↔ 某文档 相似 xx%」。 */
   alignParagraphs(queryParagraphs, sources, opts = {}) {
-    const minChars = Math.max(20, Number(opts.minChars) || 40);
+    const minChars = Math.max(12, Number(opts.minChars) || 20);
     const top = Math.max(1, Number(opts.top) || 12);
     const paras = (queryParagraphs || []).map((t, i) => ({ index: i, text: String(t || "").trim() })).filter((p) => p.text.length >= minChars);
     if (!paras.length || !sources || !sources.length) return [];
