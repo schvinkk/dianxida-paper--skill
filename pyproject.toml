@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "paperforge-thesis"
 dynamic = ["version"]
-description = "PaperForge 论文工坊：学校规则排版、PaperPass/公开学术源/自建库/AIGC 多引擎预检、辅助改写与可商用计费平台（Skill / CLI / Web SPA / HTTP API / JS SDK）"
+description = "PaperForge 论文工坊：学校规则排版、PaperPass/公开学术源/自建库/AIGC 多引擎预检、论文体检 2.0、参考文献工坊、辅助改写与自托管多用户平台（非商业使用许可；Skill / CLI / Web SPA / HTTP API / JS SDK）"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0" }
@@ -14,7 +14,6 @@ keywords = ["thesis", "paper-check", "plagiarism", "aigc", "docx", "formatting",
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Topic :: Text Processing :: Markup",
   "Topic :: Education",

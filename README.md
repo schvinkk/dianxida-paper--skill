@@ -9,6 +9,7 @@
 > 免费论文体检 2.0 · 参考文献工坊 · 学校规则排版 · 多引擎查重预检 · 自建库纵横互查 · AIGC 预检 · 辅助改写 · 非商业使用（禁止商用/收费）
 > **一个仓库，五种形态：AI Agent Skill / CLI / Web 工作台 / HTTP API / JavaScript SDK**
 > **v2.0：免费论文体检 2.0（可编辑 Word 报告 + 修改前后对比）+ 参考文献工坊（GB/T 7714 规范化、查重与 Word 清单），延续「纸上书房」学术界面**
+> **浏览器 / 边缘端引擎 `web-engine` 1.1.0 同步升级：引用感知（引用豁免与扣除引用后重复率）、段落级对齐、体检 + 查重合并报告、SimHash 库索引与 Markdown 报告（33 项 Node 测试）**
 
 [![CI](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml/badge.svg)](https://github.com/schvinkk/kk-paperforge/actions/workflows/ci.yml)
 [![License: NonCommercial-1.0](https://img.shields.io/badge/License: NonCommercial-1.0-blue.svg)](LICENSE)
@@ -56,7 +57,7 @@
 - **学校规则排版页**：四步向导（规则选择 → 上传论文 → 封面/页眉信息 → 生成）+ 右侧 sticky 规则预览（A4 页面边距示意图、字体字号行距、正文样张、自动处理清单）；可折叠的「上传学校要求 Word 解析规则」区附解析证据表；支持三线表、排版预检（不下载）与「生成排版稿并下载 Word」，下方展示 6 项校验报告、分节表、原文完整性校验与提醒。
 - **其余页面**：我的记录、自建库列表/详情、辅助改写统一采用编辑式页头与纸上书房卡片；登录页改为书封式深松绿品牌栏；新增 `tests/test_web_workbench_contract.py` 守住上传传 `tier`、版本门控、Word 导出与排版预检等主链路契约。
 
-PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则）。**v2.0 把「写前—写中—写后」的免费工具链接了起来**：先用「论文体检 2.0」找出结构与引用问题、下载 Word 报告；再用「参考文献工坊」把文末文献按 GB/T 7714 整理规范并导出 Word 清单；随后自然接到四维检测、学校规则排版与辅助改写。同时保留从**上传 → 检测 → 支付 → 报告 → 后台管理 → 隐私合规**的完整商业闭环，可直接作为论文工具站/小程序/公众号/企业内部系统的后端与工作台使用。
+PaperForge 由原「滇西应用技术大学毕业论文排版 Skill（thesis-format-dxat）」深度重做而来，保留并升级了学校规则排版能力（内置 `dxat` / `generic` 规则、支持上传学校要求 Word 自动解析规则）。**v2.0 把「写前—写中—写后」的免费工具链接了起来**：先用「论文体检 2.0」找出结构与引用问题、下载 Word 报告；再用「参考文献工坊」把文末文献按 GB/T 7714 整理规范并导出 Word 清单；随后自然接到四维检测、学校规则排版与辅助改写。同时保留从**上传 → 检测 → 订单 → 报告 → 后台管理 → 隐私合规**的完整自托管业务闭环（**仅限非商业使用**：个人学习、教学、科研与免费帮人；禁止对外收费经营），可作为个人 / 课题组 / 院系内部自查工具的后端与工作台使用。
 
 > **合规底线（全文通用）**：不接入知网或任何声称知网 API 的渠道；不提供“AI 代写”；不承诺“保证通过查重/降 AI 率”；报告为提交前自查参考，不等同于学校或官方检测机构结论。PaperPass 上游限价 **1.4 元/千字**，后台售价低于限价会被拒绝保存/下单。
 
@@ -85,9 +86,15 @@ const out = runCheck({ text: paras.join("\n"), library: [{ id: "d1", title: "202
 console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 ```
 
-- 与 Python 版同口径：k=13 字符 n-gram、最小命中 16 字、AIGC 启发式 2.0 的 9 类信号、改写保护规则一致。
+- 与 Python 版同口径：k=13 字符 n-gram、最小命中 16 字、AIGC 启发式 2.0 的 9 类信号、改写保护规则一致；`preflight-2.0-web` 与 Python 版论文体检 2.0 共用同一套四维规则。
+- **1.1.0 新增**：
+  - **引用感知**：引号内文字与带 `[n]` 引用标注的句子按引用豁免统计（`library.quota.exemptChars / exemptRate`），并给出**扣除引用后的重复率** `similarityExcludingQuotes`；
+  - **段落级对齐**：`library.paragraphs` 指出第几段与库内哪篇文档相似、命中字数与摘要预览（默认前 10 段）；
+  - **合并体检报告**：`runCheck({ preflight: true })` 一次给出 `merged`——重复率（含扣除引用）+ 规范分与四维度 + 去重并按严重度排序的问题清单；
+  - **Markdown 报告**：`renderReportMarkdown(report)` 把检测结果渲染成可直接发送 / 归档的 Markdown（含相似度表、段落对齐表、体检建议）；
+  - **SimHash 粗筛 + `LibraryIndex` 分桶索引**：自建库较大时先用 64 位 SimHash 过滤明显不同的文档，再用 4 段 16 位分桶索引取候选，不漏检真正相似的文档，可关闭粗筛回退全量比对。
 - 指纹哈希改用 64 位 FNV-1a（浏览器无同步 BLAKE2）；不含 PDF 解析与需要服务端密钥的外部通道。
-- 测试：`node --test web-engine/test/engine.test.mjs`（19 项）。详见 [`web-engine/README.md`](web-engine/README.md)。
+- 测试：`node --test web-engine/test/engine.test.mjs`（33 项，含 `test/sample.docx` 夹具）。详见 [`web-engine/README.md`](web-engine/README.md)。
 
 ---
 
@@ -149,7 +156,9 @@ console.log(out.library.similarity, out.library.fragments, out.aigc.score);
 - 计费订单闭环：未支付 402 → 支付后凭 `orderNo` 恢复（原文与模式必须一致）→ 成功后消费订单；失败不消费；重复使用 409。
 - 可选 LLM 润色（OpenAI 兼容接口），模型丢失受保护片段时自动回退本地规则。
 
-### 6. 商业平台闭环
+### 6. 自托管多用户平台（账号 · 订单 · 支付网关 · 后台）
+
+> **仅限非商业使用**：以下账号、订单、支付网关与后台能力用于个人 / 课题组 / 院系内部的自用、教学与免费帮人场景（见 `LICENSE`）；禁止以本项目对外收费、售卖或提供付费代做服务。
 
 - 用户注册/登录（PBKDF2-SHA256 密码哈希、HMAC-SHA256 访问令牌）、登录限流、角色（user/admin）。
 - 公开价目 `/api/pricing`；订单状态 `pending → paid → completed / failed / refunded / cancelled`；订单号 `PF...`；订单携带 `meta` 支付参数（payUrl / qrText / payMethod）。
@@ -320,17 +329,17 @@ Dockerfile docker-compose.yml .env.example pyproject.toml
 ## 测试
 
 ```bash
-# Python：核心引擎 + 论文体检 2.0 + 参考文献工坊 + 平台 + CLI + 报告/安全 + 文档契约 + Web 契约（88 项）
+# Python：核心引擎 + 论文体检 2.0 + 参考文献工坊 + 平台 + CLI + 报告/安全 + 文档契约 + Web 契约（89 项）
 python -m pytest tests -q
 
-# 浏览器/边缘端引擎（19 项）
+# 浏览器/边缘端引擎（33 项）
 node --test web-engine/test/engine.test.mjs
 
 # JavaScript SDK（6 项）
 node --test sdk/paperforge-api.test.mjs
 ```
 
-CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 SDK 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包。前端主链路契约测试见 [`tests/test_web_workbench_contract.py`](tests/test_web_workbench_contract.py)（上传携带 `tier`、版本门控、报告 Word 导出、排版预检、论文体检公开入口）；论文体检引擎测试见 [`tests/test_preflight.py`](tests/test_preflight.py) 与 [`tests/test_preflight_v2.py`](tests/test_preflight_v2.py)，参考文献工坊测试见 [`tests/test_references.py`](tests/test_references.py)。
+CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、Node 20 运行 **SDK（6 项）** 测试，并构建 wheel/sdist 校验 Web 资源与内置规则已打包；**web-engine 的 33 项测试**用上面的 `node --test web-engine/test/engine.test.mjs` 运行。前端主链路契约测试见 [`tests/test_web_workbench_contract.py`](tests/test_web_workbench_contract.py)（上传携带 `tier`、版本门控、报告 Word 导出、排版预检、论文体检公开入口）；论文体检引擎测试见 [`tests/test_preflight.py`](tests/test_preflight.py) 与 [`tests/test_preflight_v2.py`](tests/test_preflight_v2.py)，参考文献工坊测试见 [`tests/test_references.py`](tests/test_references.py)。
 
 ---
 
@@ -359,3 +368,11 @@ CI（`.github/workflows/ci.yml`）在 Python 3.10/3.11/3.12 上运行 pytest、N
 ## License
 
 [非商业使用许可](LICENSE) © 2026 Schvinkk · ZFluentK
+
+---
+
+## 许可与 GitHub 识别说明
+
+本项目按《非商业使用许可 1.0》发布（SPDX 自定义标识 `LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0`，正文见 [LICENSE](LICENSE)）：允许个人学习、教学、科研、公益与**免费**帮助他人；禁止出售、出租、收费、付费代写与任何商业使用；须保留作者署名 `Schvinkk · ZFluentK` 与防伪标识。
+
+> GitHub 的许可证识别只覆盖 OSI / Creative Commons 标准协议（均允许商用），自定义非商业许可会被归类为 **Other**；这是预期结果，并非缺少许可，一切以 `LICENSE` 正文为准。
