@@ -2,7 +2,7 @@
 
 ## 本项目
 
-PaperForge 论文工坊以 **MIT License** 发布，见仓库根目录 [LICENSE](../LICENSE)。原 `thesis-format-dxat` 排版 Skill 资料保留在 [`references/`](../references/) 与 `scripts/merge_thesis.py`，同样适用 MIT。
+PaperForge 论文工坊以 **《非商业使用许可 1.0》** 发布（见仓库根目录 [LICENSE](../LICENSE)：允许个人学习、教学、科研、公益与免费帮人；**禁止**出售、收费、付费代写与任何商业使用）。原 `thesis-format-dxat` 排版 Skill 资料保留在 [`references/`](../references/) 与 `scripts/merge_thesis.py`，同样适用该非商业许可。下表列出的第三方依赖保留各自原许可证（多为 MIT），与项目自身的许可相互独立。
 
 ## 运行时依赖（Python）
 

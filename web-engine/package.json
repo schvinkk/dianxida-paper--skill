@@ -1,7 +1,7 @@
 {
   "name": "paperforge-web-engine",
-  "version": "1.0.0",
-  "description": "PaperForge 浏览器/边缘端引擎：n-gram 相似度、AIGC 启发式、规则改写、docx 读写（零依赖）",
+  "version": "1.1.0",
+  "description": "PaperForge 浏览器/边缘端引擎：n-gram 相似度（引用感知 / 段落对齐 / SimHash 库索引）、AIGC 启发式、论文体检 2.0、规则改写、学校规则排版、docx 读写与 Markdown 报告（零依赖）",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -10,5 +10,5 @@
   },
   "files": ["*.js", "README.md"],
   "engines": { "node": ">=18" },
-  "license": "MIT"
+  "license": "SEE LICENSE IN ../LICENSE"
 }

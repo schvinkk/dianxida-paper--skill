@@ -2,6 +2,15 @@
 
 本文件记录 PaperForge 论文工坊的重要变更。
 
+## [Unreleased] - 2027-01-01
+
+### 许可一致性与 web-engine 1.1.0 文档校准
+
+- **许可表述统一为非商业**：移除 `pyproject.toml` 中残留的 `License :: OSI Approved :: MIT License` 分类器与「可商用计费平台」措辞；`web-engine/package.json`、`sdk/package.json` 的 `license` 改为 `SEE LICENSE IN ../LICENSE`；`docs/LICENSES.md` 顶部说明改为《非商业使用许可 1.0》（第三方依赖许可证表保持原样）；README 与 `SKILL.md` 中「商业闭环 / 真实商用」表述改为「自托管多用户平台（仅限非商业使用）」。
+- **web-engine 升到 1.1.0 并补齐文档**：`web-engine/package.json` 版本号对齐 `ENGINE_VERSION = "web-engine-1.1.0"`；README 与 `web-engine/README.md` 写明 1.1.0 的引用感知（引用豁免 / 扣除引用后重复率）、段落级对齐、体检 + 查重合并报告 `merged`、`renderReportMarkdown`、SimHash 粗筛与 `LibraryIndex` 分桶索引，以及 `preflight-2.0-web` 与 Python 版同规则。
+- **测试与 CI**：补入 `web-engine/test/sample.docx` 夹具（此前未随仓库提交，干净检出时 `docx 正文提取` 用例失败、33 项只过 32 项）；`node --test web-engine/test/engine.test.mjs` 33 项全部通过，README 测试数由 19 项更正为 33 项（Python 全量 89 项、SDK 6 项同步核对）。
+- **防伪水印文案修正**：`PROVENANCE.md` 与 `scripts/provenance.py` 中的可见水印由「灵素作者」改为「原创作者」（灵素为另一项目的名称，不应出现在本仓库水印里）。
+
 ## [2.0.0] - 2026-12-30
 
 论文体检 2.0 与参考文献工坊：把「写前体检 → 文献整理 → 修改后再体检」做成普通学生可直接使用的免费闭环，并把可编辑 Word 导出贯通 Web / CLI / API / SDK 全形态。

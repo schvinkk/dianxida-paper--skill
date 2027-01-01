@@ -178,5 +178,5 @@ paperforge serve --host 0.0.0.0 --port 8000 --data-dir ./var
 - 平台默认将上传文档在内存中解析，检测后不保留原文；数据库只存任务元数据、订单、摘要与报告片段；临时缓存有 TTL 与定时清理；支持后台隐私开关与数据清理（详见 `docs/PRIVACY_AND_COMPLIANCE.md`）。
 - 普通用户检测**默认不会**自动进入任何自建库；只有用户显式勾选或管理员主动导入后才参与后续比对。
 - 严禁对接知网/CNKI 等未授权上游；PaperPass 售价不得低于 1.40 元/千字；后台保存低于限价的定价会被拒绝。
-- 仓库默认的支付、PaperPass、外部 AIGC/LLM 为 Mock/离线适配；真实商用需要部署方自行申请商户与上游账号并配置，配置方式见 `.env.example` 与 `docs/DEPLOYMENT.md`。
+- 仓库默认的支付、PaperPass、外部 AIGC/LLM 为 Mock/离线适配；如需接入真实 PaperPass / 公开学术源 / LLM 上游，由部署方自行申请账号并配置，配置方式见 `.env.example` 与 `docs/DEPLOYMENT.md`。**注意：本项目采用非商业使用许可 1.0——接入真实上游仅可用于个人学习、教学、科研与免费帮人等非商业场景，禁止向他人收费、售卖或提供付费代写/代做服务。**
 - 安全披露与凭据处理见 `SECURITY.md`；验收标准逐条对照见 `docs/ACCEPTANCE.md`。
