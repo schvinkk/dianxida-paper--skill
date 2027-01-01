@@ -56,6 +56,35 @@ function overlap(aS, aE, bS, bE) {
 
 const round1 = (x) => Math.round(x * 10) / 10;
 
+/* ---------------- SimHash（64 位）+ 汉明距离 ----------------
+   用途：自建库条目多了以后，先用 SimHash 做一次「粗筛」，
+   汉明距离过大的条目直接跳过逐字比对，降低长文互查的开销。
+   这也是业界近重复检测的常规做法（google 的 simhash、MOSS 的 winnowing 同属一族）。 */
+export function simhash64(text, k = 5) {
+  const norm = String(text || "").replace(/\s+/g, "");
+  if (norm.length < k) return 0n;
+  const vec = new Int32Array(64);
+  const n = norm.length - k + 1;
+  for (let i = 0; i < n; i++) {
+    const h = gramHash(norm, i, k);
+    for (let b = 0; b < 64; b++) {
+      const bit = (h >> BigInt(b)) & 1n;
+      vec[b] += bit === 1n ? 1 : -1;
+    }
+  }
+  let out = 0n;
+  for (let b = 0; b < 64; b++) if (vec[b] > 0) out |= 1n << BigInt(b);
+  return out;
+}
+
+export function hamming64(a, b) {
+  let x = a ^ b;
+  let count = 0;
+  while (x) { count += Number(x & 1n); x >>= 1n; }
+  return count;
+}
+
+
 export class SimilarityEngine {
   constructor(k = DEFAULT_K, minMatchChars = DEFAULT_MIN_MATCH_CHARS) {
     this.k = Math.max(6, Number(k) || DEFAULT_K);
@@ -106,16 +135,28 @@ export class SimilarityEngine {
       fragments: [],
       sources: [],
       note: "",
+      prefilter: { used: false, skipped: 0, maxHamming: 0 },
     };
     if (total === 0 || !sources || !sources.length) {
       result.note = "自建库为空或没有可比对文本，本次无库内匹配";
       return result;
     }
 
+    /* 条目多的时候先做 SimHash 粗筛：汉明距离 > 阈值 的直接跳过逐字比对 */
+    /* 粗筛是「显式开启」的：当前自建库规模（几百篇内）逐字比对更准，
+       等库到几千篇再用它加速（配合分桶索引）。 */
+    const usePrefilter = opts.prefilter === true && sources.length >= 30 && total >= 150;
+    const qSim = usePrefilter ? simhash64(qNorm, 5) : null;
+    const maxHamming = Number(opts.maxHamming) > 0 ? Number(opts.maxHamming) : 20;
+    let skipped = 0;
+    result.prefilter = { used: usePrefilter, skipped: 0, maxHamming };
     const perSource = [];
     const allIntervals = [];
     for (const src of sources) {
       const sNorm = src.norm != null ? src.norm : normalizeForMatch(src.text || "").norm;
+      if (usePrefilter && sNorm.length >= 80) {
+        if (hamming64(qSim, simhash64(sNorm, 5)) > maxHamming) { skipped += 1; continue; }
+      }
       const runs = this.findRuns(qNorm, sNorm);
       if (!runs.length) continue;
       const matched = coveredLength(runs);
@@ -125,10 +166,13 @@ export class SimilarityEngine {
     }
 
     if (!perSource.length) {
-      result.note = `在 ${sources.length} 篇库内文档中未发现达到阈值的相似片段`;
+      result.prefilter.skipped = skipped;
+      result.note = `在 ${sources.length} 篇库内文档中未发现达到阈值的相似片段` +
+        (skipped ? `（SimHash 粗筛跳过 ${skipped} 篇明显不同的文档）` : "");
       return result;
     }
 
+    result.prefilter.skipped = skipped;
     const overallMatched = coveredLength(allIntervals);
     result.similarity = round1(Math.min(100, (overallMatched / total) * 100));
     result.matchedChars = overallMatched;
