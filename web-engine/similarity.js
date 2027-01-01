@@ -122,6 +122,57 @@ export function hamming64(a, b) {
 }
 
 
+/* ---------------- 库索引（SimHash 分桶） ----------------
+   库里文档多到几百上千篇时，逐篇算指纹太慢；这里把 64 位 SimHash 切成 4 段 16 位，
+   每段落一个桶，查询时取「任一段命中」的文档做候选，再交给逐字比对。
+   漏检率很低（近似文档通常至少有一段相同），但比全表扫描快一个量级。 */
+export const INDEX_BANDS = 4;
+export const INDEX_BAND_BITS = 16;
+
+export class LibraryIndex {
+  constructor(docs = [], opts = {}) {
+    this.bands = new Map();           // bandIndex -> Map(bandValue -> docIndex[])
+    this.docs = [];
+    this.noIndex = [];                // 太短、指纹不可靠的文档：查询时总是参与
+    const k = Math.max(4, Number(opts.k) || 5);
+    docs.forEach((doc) => {
+      const norm = doc && doc.norm != null ? doc.norm : normalizeForMatch((doc && doc.text) || "").norm;
+      const idx = this.docs.length;
+      this.docs.push({ doc, norm });
+      if (norm.length < 80) { this.noIndex.push(idx); return; }
+      const h = simhash64(norm, k);
+      for (let b = 0; b < INDEX_BANDS; b++) {
+        const shift = BigInt(b * INDEX_BAND_BITS);
+        const val = Number((h >> shift) & ((1n << BigInt(INDEX_BAND_BITS)) - 1n));
+        if (!this.bands.has(b)) this.bands.set(b, new Map());
+        const m = this.bands.get(b);
+        if (!m.has(val)) m.set(val, []);
+        m.get(val).push(idx);
+      }
+    });
+  }
+
+  get size() { return this.docs.length; }
+
+  /* 返回候选文档（原 doc 对象数组）。
+     查询太短（<20 字）时指纹不可靠，直接返回全部；桶里一个都没命中时也回退全量，宁慢不漏。 */
+  candidates(queryText) {
+    const norm = normalizeForMatch(queryText).norm;
+    if (norm.length < 20) return this.docs.map((x) => x.doc);
+    const h = simhash64(norm);
+    const picked = new Set(this.noIndex);
+    for (let b = 0; b < INDEX_BANDS; b++) {
+      const shift = BigInt(b * INDEX_BAND_BITS);
+      const val = Number((h >> shift) & ((1n << BigInt(INDEX_BAND_BITS)) - 1n));
+      const m = this.bands.get(b);
+      if (!m) continue;
+      for (const idx of m.get(val) || []) picked.add(idx);
+    }
+    if (!picked.size) return this.docs.map((x) => x.doc);
+    return [...picked].map((i) => this.docs[i].doc);
+  }
+}
+
 export class SimilarityEngine {
   constructor(k = DEFAULT_K, minMatchChars = DEFAULT_MIN_MATCH_CHARS) {
     this.k = Math.max(6, Number(k) || DEFAULT_K);
@@ -199,6 +250,10 @@ export class SimilarityEngine {
 
   /* 待查文本 vs 一组来源文档（自建库纵向互查）。 */
   check(queryText, sources, opts = {}) {
+    /* 允许传库索引：只在候选集合里逐字比对，大库时快很多 */
+    const indexed = opts.index && typeof opts.index.candidates === "function" ? opts.index : null;
+    const pool = indexed ? indexed.candidates(queryText) : sources;
+    const totalSources = indexed ? pool.length : (sources ? sources.length : 0);
     const maxFragments = opts.maxFragments || MAX_FRAGMENTS;
     const includeFragments = opts.includeFragments !== false;
     const qObj = normalizeForMatch(queryText);
@@ -215,7 +270,7 @@ export class SimilarityEngine {
       note: "",
       prefilter: { used: false, skipped: 0, maxHamming: 0 },
     };
-    if (total === 0 || !sources || !sources.length) {
+    if (total === 0 || !pool || !pool.length) {
       result.note = "自建库为空或没有可比对文本，本次无库内匹配";
       return result;
     }
@@ -223,14 +278,14 @@ export class SimilarityEngine {
     /* 条目多的时候先做 SimHash 粗筛：汉明距离 > 阈值 的直接跳过逐字比对 */
     /* 粗筛是「显式开启」的：当前自建库规模（几百篇内）逐字比对更准，
        等库到几千篇再用它加速（配合分桶索引）。 */
-    const usePrefilter = opts.prefilter === true && sources.length >= 30 && total >= 150;
+    const usePrefilter = opts.prefilter === true && totalSources >= 30 && total >= 150;
     const qSim = usePrefilter ? simhash64(qNorm, 5) : null;
     const maxHamming = Number(opts.maxHamming) > 0 ? Number(opts.maxHamming) : 20;
     let skipped = 0;
     result.prefilter = { used: usePrefilter, skipped: 0, maxHamming };
     const perSource = [];
     const allIntervals = [];
-    for (const src of sources) {
+    for (const src of pool) {
       const sNorm = src.norm != null ? src.norm : normalizeForMatch(src.text || "").norm;
       if (usePrefilter && sNorm.length >= 80) {
         if (hamming64(qSim, simhash64(sNorm, 5)) > maxHamming) { skipped += 1; continue; }
@@ -245,7 +300,7 @@ export class SimilarityEngine {
 
     if (!perSource.length) {
       result.prefilter.skipped = skipped;
-      result.note = `在 ${sources.length} 篇库内文档中未发现达到阈值的相似片段` +
+      result.note = `在 ${totalSources} 篇库内文档中未发现达到阈值的相似片段` +
         (skipped ? `（SimHash 粗筛跳过 ${skipped} 篇明显不同的文档）` : "");
       return result;
     }
