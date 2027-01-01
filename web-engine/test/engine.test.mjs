@@ -8,7 +8,7 @@ import {
   applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
   SimilarityEngine, simhash64, hamming64, citationSpans, detectHeuristic, rewriteTextLocal, protect, restore,
-  extractDocxParagraphs, buildDocx, runCheck, ENGINE_VERSION, readZip, readZipEntry,
+  extractDocxParagraphs, buildDocx, runCheck, mergeReport, ENGINE_VERSION, readZip, readZipEntry,
 } from "../index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -347,4 +347,25 @@ test("改写：新增学术套话规则生效（light 模式至少一处）", ()
   const r = rewriteTextLocal("综上所述，该方案具有一定的参考价值，取得了良好的效果。", "light");
   assert.ok(r.changesCount > 0, "应至少有 1 处改动");
   assert.ok(!/综上所述/.test(r.rewrittenText), "套话应被替换");
+});
+
+
+test("合并报告：一次跑出重复率 + 规范分 + 段落对齐", () => {
+  const text = "论文题目\n本文以某高校教务系统为对象，采用问卷与访谈相结合的混合方法，回收有效问卷三百一十二份。\n"
+    + "采用问卷调查与访谈相结合的方式，样本来自三所高校，覆盖教务人员与在校学生。\n"
+    + "排课模块的平均处理时间由四点五小时下降至一点二小时，效率提升较为明显。";
+  const lib = [{ id: "s1", title: "往届论文A", text: "采用问卷调查与访谈相结合的方式，样本来自三所高校，覆盖教务人员与在校学生。" }];
+  const r = runCheck({ text, library: lib, preflight: true });
+  assert.ok(r.merged, "应该生成 merged 总览");
+  assert.ok(typeof r.merged.similarity === "number", "应带重复率");
+  assert.ok(typeof r.merged.score === "number", "应带规范分");
+  assert.ok(r.merged.headline.includes("重复率") && r.merged.headline.includes("规范"), "headline 应同时包含两项");
+  assert.ok(Array.isArray(r.merged.paragraphs) && r.merged.paragraphs.length >= 1, "应带段落对齐");
+  assert.ok(Array.isArray(r.merged.issues), "应带合并问题清单");
+});
+
+test("合并报告：不传 preflight 时行为不变", () => {
+  const r = runCheck({ text: "一段普通文本，用于确认默认行为没有被改动。" });
+  assert.equal(r.merged, undefined);
+  assert.ok(r.document && r.document.charCount > 0);
 });
