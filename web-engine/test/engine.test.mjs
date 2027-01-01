@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import {
   applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
-  SimilarityEngine, simhash64, hamming64, citationSpans, detectHeuristic, rewriteTextLocal, protect, restore,
+  SimilarityEngine, LibraryIndex, simhash64, hamming64, citationSpans, detectHeuristic, rewriteTextLocal, protect, restore,
   extractDocxParagraphs, buildDocx, runCheck, mergeReport, ENGINE_VERSION, readZip, readZipEntry,
 } from "../index.js";
 
@@ -368,4 +368,36 @@ test("合并报告：不传 preflight 时行为不变", () => {
   const r = runCheck({ text: "一段普通文本，用于确认默认行为没有被改动。" });
   assert.equal(r.merged, undefined);
   assert.ok(r.document && r.document.charCount > 0);
+});
+
+
+test("库索引：200 篇里只取少量候选，且不漏掉真正相似的那篇", () => {
+  const mk = (i) => ("第" + i + "节 研究设计：气候变暖对海洋生态与极地冰川、洋流变化的影响，以卫星观测数据为基础，"
+    + "分析表层温度、盐度与浮游生物量的长期趋势，样本覆盖十二个海域。").repeat(2);
+  const docs = [];
+  for (let i = 0; i < 200; i++) docs.push({ id: "d" + i, title: "文" + i, text: mk(i) });
+  const near = ("本研究以高校教务系统为对象，采用问卷与访谈相结合的方式，对三所高校开展调研，回收有效问卷三百一十二份，"
+    + "结果显示排课模块效率显著提升，成绩管理模块使用率偏低。").repeat(2);
+  docs.push({ id: "near", title: "相关文档", text: near });
+
+  const idx = new LibraryIndex(docs);
+  assert.equal(idx.size, 201);
+  const cands = idx.candidates(near);
+  assert.ok(cands.length < 20, "候选应远少于全库，实际 " + cands.length);
+  assert.ok(cands.some((d) => d.id === "near"), "不能漏掉真正相似的文档");
+
+  const withIndex = new SimilarityEngine().check(near, docs, { index: idx });
+  const without = new SimilarityEngine().check(near, docs);
+  assert.equal(withIndex.similarity, without.similarity, "带索引与全量结果应一致");
+  assert.ok(withIndex.sources.some((s) => s.id === "near"));
+});
+
+test("库索引：查询过短时回退全量，不会漏检", () => {
+  const docs = [
+    { id: "a", title: "A", text: "排课模块的平均处理时间由四点五小时下降至一点二小时。" },
+    { id: "b", title: "B", text: "成绩管理模块使用率偏低，原因是操作路径较长。" },
+  ];
+  const idx = new LibraryIndex(docs);
+  const r = new SimilarityEngine().check("排课模块的平均处理时间由四点五小时下降至一点二小时。", docs, { index: idx });
+  assert.ok(r.similarity > 80, "短查询也应该命中最相似文档，实际 " + r.similarity);
 });
