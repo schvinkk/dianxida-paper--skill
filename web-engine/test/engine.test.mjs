@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import {
   applySchoolRules, SCHOOL_PROFILES, FORMAT_RULES_TEXT, preflightText,
   assembleDocument, countWords, normalizeForMatch, maskFilename, makeExcerpt, estimateCitationRate,
-  SimilarityEngine, simhash64, hamming64, detectHeuristic, rewriteTextLocal, protect, restore,
+  SimilarityEngine, simhash64, hamming64, citationSpans, detectHeuristic, rewriteTextLocal, protect, restore,
   extractDocxParagraphs, buildDocx, runCheck, ENGINE_VERSION, readZip, readZipEntry,
 } from "../index.js";
 
@@ -295,4 +295,38 @@ test("关掉粗筛结果一致", () => {
   const a = engine.check(query, sources);
   const b = engine.check(query, sources, { noPrefilter: true });
   assert.equal(a.similarity, b.similarity);
+});
+
+
+test("引用感知：引号内容与带 [n] 的句子不算重复", () => {
+  const engine = new SimilarityEngine();
+  const src = [{ id: "s1", title: "库内", text: "本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，回收有效问卷三百一十二份。" }];
+  const plain = "本研究以高校教务系统为对象，采用问卷调查与访谈相结合的方式，回收有效问卷三百一十二份。";
+  const cited = "正如已有研究所述，“" + plain + "”[1]。";
+  const spans = citationSpans(cited);
+  assert.ok(spans.length >= 1, "应识别出引用区间");
+  const a = engine.check(plain, src);
+  const b = engine.check(cited, src);
+  assert.ok(a.similarity > 80, "纯重复应高分");
+  assert.ok(b.similarity > 0, "引用文本仍会命中指纹");
+  assert.ok(b.quota && b.quota.exemptChars > 0, "应统计豁免字数");
+  assert.ok(b.quota.similarityExcludingQuotes < b.similarity, "扣除引用后应更低");
+});
+
+test("段落级对齐：能指出第几段与库内文档相似", () => {
+  const engine = new SimilarityEngine();
+  const sources = [
+    { id: "s1", title: "往届论文A", text: "排课模块的平均处理时间由四点五小时下降至一点二小时，效率提升显著。" },
+    { id: "s2", title: "往届论文B", text: "成绩管理模块的使用率偏低，主要原因是操作路径较长、权限设置复杂。" },
+  ];
+  const paras = [
+    "本文研究高校教务系统的实际使用情况，采用问卷与访谈相结合的混合方法开展调研工作。",
+    "排课模块的平均处理时间由四点五小时下降至一点二小时，效率提升显著。",
+    "成绩管理模块的使用率偏低，主要原因是操作路径较长、权限设置复杂。",
+  ];
+  const rows = engine.alignParagraphs(paras, sources, { minChars: 20 });
+  assert.ok(rows.length >= 2, "应至少对齐两段");
+  const byIdx = Object.fromEntries(rows.map((r) => [r.paragraphIndex, r]));
+  assert.ok(byIdx[1] && byIdx[1].sourceId === "s1" && byIdx[1].similarity > 80, "第 2 段应对上 s1");
+  assert.ok(byIdx[2] && byIdx[2].sourceId === "s2" && byIdx[2].similarity > 80, "第 3 段应对上 s2");
 });
