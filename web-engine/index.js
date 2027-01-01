@@ -10,6 +10,7 @@ export * from "./rewrite.js";
 export * from "./docx.js";
 export * from "./format.js";
 export * from "./preflight.js";
+export * from "./report.js";
 
 import { SimilarityEngine } from "./similarity.js";
 import { detectHeuristic } from "./aigc.js";
